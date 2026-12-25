@@ -127,7 +127,7 @@ export function stopAll() {
 }
 
 // 開く時刻は打ち上げた時点で決まるので、1発分の音をまとめて予約する
-export function flight(fuse, apex, grade, shell, sample) {
+export function flight(fuse, apex, grade, shell, sample, streak = 0) {
   if (!ctx) return;
   const now = ctx.currentTime, quiet = Math.max(0.12, fuse - CONFIG.hush);
   play('snip', 0, 0.7); play('launch', 0.02, 0.9, shell.pitch);
@@ -152,4 +152,18 @@ export function flight(fuse, apex, grade, shell, sample) {
   if (grade < 2) play('clap', b + 0.45, grade ? 0.4 : 0.6);
   else play('murmur', b + 0.4, 0.45);
   if (!grade) play('cheer', b + 0.5, 1.2); // 頂点ぴったりのときだけ
+  if (streak < 2) return;
+  // 続くほど、歓声が重なり、小花が増える
+  const n = Math.min(CONFIG.combo.max, streak - 1);
+  play('cheer', b + 0.8, 0.3 + 0.08 * n, 1.14); play('clap', b + 1.1, 0.3 + 0.05 * n, 0.93);
+  for (let i = 0; i < n; i++) pop(fuse + CONFIG.combo.start + i * CONFIG.combo.step + 0.3, 0.22, 1.7 + 0.1 * (i % 3));
+}
+function pop(at, vol, rate) { play('burst', at, vol, rate); play('crackle', at + 0.15, 0.08, rate); }
+// 締めの一斉打ち上げ。大きい玉ほど低く響き、出来がよいほど歓声が大きい
+export function encore(shots, rank) {
+  if (!ctx) return;
+  const last = 0.3 + (shots.length - 1) * CONFIG.encore.step + 0.3;
+  shots.forEach((s, i) => pop(0.3 + i * CONFIG.encore.step + 0.3, i === shots.length - 1 ? 0.7 : 0.38, s.shell.pitch * 1.15));
+  play('clap', last + 0.3, 0.45); play('clap', last + 1.4, 0.35, 0.92);
+  if (rank > 1) play('cheer', last + 0.35, 0.35 + 0.2 * rank);
 }

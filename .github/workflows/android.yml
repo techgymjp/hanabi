@@ -127,7 +127,7 @@ jobs:
   device:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: read
     steps:
@@ -149,8 +149,11 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          cores: 4
+          ram-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: node android/device-check.mjs
+          # 終了コード2は、仮想端末との接続が切れたとき。そのときだけ1回やり直す（確認の不合格ではやり直さない）
+          script: node android/device-check.mjs || { [ $? -eq 2 ] || exit 1; adb reconnect; sleep 30; node android/device-check.mjs; }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

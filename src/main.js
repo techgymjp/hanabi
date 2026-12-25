@@ -1,4 +1,4 @@
-import { CONFIG, PUBLIC_URL, clamp, newRound, climb, judge, dailyShell, shellOf, newOrder } from './config.js';
+import { CONFIG, PUBLIC_URL, clamp, newRound, climb, judge, dailyShell, shellOf, newOrder, rankOf } from './config.js';
 import { LANGS, lang, detect, setLang, t, errText, dateText } from './i18n.js';
 import * as audio from './audio.js';
 import { createScene } from './scene.js';
@@ -20,7 +20,7 @@ let screen = 'title', phase = 'aim'; // aim → hold → air → aim …
 const TRIALS = CONFIG.trial.length;
 let order; // 10発ぶんの号数
 const shellName = n => t('shell', String(n));
-let round, results, size, shell, last, base, downAt, launchAt, shot, frozenAt = 0, paused = false, busy = false, pointer = null, tickAt = 0, resultNote;
+let round, results, size, shell, last, base, downAt, launchAt, shot, frozenAt = 0, paused = false, busy = false, pointer = null, tickAt = 0, resultNote, resultRank = '';
 let ready = false;
 let redo = null, redos = 0; // アプリ版の打ち直し：やり直す1発と、使った回数
 let daily = null; // 今日の一発を遊んでいる間だけ入る
@@ -130,6 +130,7 @@ const fuseAt = now => clamp((now - downAt) / 1000 * CONFIG.fuseRate, CONFIG.fuse
 const stamp = e => { const n = performance.now(); return e.timeStamp > 0 && Math.abs(n - e.timeStamp) < 1000 ? e.timeStamp : n; };
 
 function press(e, id) {
+  if (phase === 'encore' && performance.now() - launchAt > CONFIG.encore.skip * 1000) return endEncore(); // 触れば結果へ進める
   if (screen !== 'play' || phase !== 'aim' || pointer !== null || $('help').open) return;
   audio.unlock();
   pointer = id; phase = 'hold'; downAt = stamp(e); tickAt = CONFIG.fuseMin;
@@ -140,13 +141,15 @@ function release(e, id) {
   const fuse = fuseAt(stamp(e));
   const path = climb(round, shell);
   shot = { fuse, shell, round: path, color: daily ? daily.color : results.length, ...judge(fuse, path) };
+  // 本番で「お見事！」が何発続いたか。演出だけに使い、記録には関わらない
+  shot.streak = daily || shot.grade || results.length < TRIALS ? 0 : 1 + (results.length > TRIALS ? results.at(-1).streak : 0);
   launchAt = performance.now(); phase = 'air'; pointer = null;
   hint.textContent = $('last').textContent = $('size').textContent = '';
   burn.style.display = 'block'; burn.style.height = 44 * fuse / CONFIG.rulerMax + '%';
   redo = null;
   if (daily) saveDaily();
   placeTag();
-  audio.flight(fuse, path.T, shot.grade, shell);
+  audio.flight(fuse, path.T, shot.grade, shell, false, shot.streak);
 }
 function cancel(id) { if (phase === 'hold' && (id === undefined || pointer === id)) toAim(); }
 
@@ -154,14 +157,27 @@ function finish() {
   if (daily) return showDaily(dailyMemo);
   results.push({ size, ...shot });
   if (results.length < order.length) return toAim();
+  startEncore();
+}
+const average = () => { const real = results.slice(TRIALS); return Math.round(real.reduce((s, r) => s + Math.abs(r.err), 0) / real.length * 100) / 100; };
+// 締め：本番7発が、それぞれの形のまま夜空に並んで咲く
+function startEncore() {
+  phase = 'encore'; shot = null; verdict.className = ''; launchAt = performance.now();
+  $('count').textContent = t('encore');
+  audio.encore(results.slice(TRIALS), rankOf(average()));
+}
+function endEncore() { audio.stopAll(); showResult(); }
+function showResult() {
   const real = results.slice(TRIALS); // 記録は本番だけ
-  const avg = Math.round(real.reduce((s, r) => s + Math.abs(r.err), 0) / real.length * 100) / 100;
+  const avg = average(), rank = rankOf(avg);
   const best = real.reduce((a, b) => Math.abs(b.err) <= Math.abs(a.err) ? b : a);
   const old = parseFloat(store.get('best.show'));
   const record = !Number.isNaN(old) && avg < old;
   if (Number.isNaN(old) || record) store.set('best.show', avg);
   resultNote = avg;
-  takePhoto(best, avg, '', redos ? t('redone', String(redos)) : '');
+  $('rank').textContent = resultRank = t('r' + rank);
+  $('toNext').textContent = rank < 4 ? t('toNext', Math.round((avg - CONFIG.ranks[3 - rank]) * 100) / 100) : '';
+  takePhoto(best, avg, '', resultRank + (redos ? ` · ${t('redone', String(redos))}` : ''));
   $('record').classList.toggle('show', record);
   $('head').textContent = t('avg') + (redos ? ` · ${t('redone', String(redos))}` : '');
   $('avg').textContent = t('sec', avg);
@@ -249,7 +265,7 @@ function takePhoto(best, avg, date, note) {
   put(PUBLIC_URL.replace(/^https:\/\/|\/$/g, ''), a, y + 180, 24, 400, '#7a6656', false, 600);
   put(date ? `${t('daily')} ${date}` : t('avg'), b, y + 52, 28, 600, '#7a6656', true, 340);
   put(t('sec', avg), b, y + 132, 78, 800, '#2a1a12', true, 340);
-  if (note) put(note, b, y + 180, 24, 400, '#7a6656', true, 340);
+  if (note) put(note, b, y + 180, 28, 700, '#b52a16', true, 420);
   photoFile = null;
   const img = $('photo'); img.alt = `${t(date ? 'daily' : 'best')}: ${shellName(best.size)} ${errText(best.err)}`;
   c.toBlob(blob => {
@@ -310,7 +326,7 @@ async function shareApp(text) {
   } catch { /* 共有せずに閉じた */ }
 }
 $('share').onclick = async () => {
-  const text = t(daily ? 'dshare' : 'shareText', resultNote) + (!daily && redos ? ` (${t('redone', String(redos))})` : ''), url = `${PUBLIC_URL}?lang=${lang}`;
+  const text = t(daily ? 'dshare' : 'shareText', resultNote) + (daily ? '' : ` 【${resultRank}】`) + (!daily && redos ? ` (${t('redone', String(redos))})` : ''), url = `${PUBLIC_URL}?lang=${lang}`;
   if (Photo) return shareApp(`${text}\n${url}`);
   if (navigator.share) {
     const data = { text, url };
@@ -348,6 +364,11 @@ function frame(now) {
     if (at < shot.fuse + 0.2) return scene.render({ mode: 'air', t: at, ...shot }, dt);
     toAim();
   }
+  if (phase === 'encore') {
+    const at = (now - launchAt) / 1000;
+    if (at > CONFIG.encore.time) return showResult();
+    return scene.render({ mode: 'encore', still: true, t: at, encore: results.slice(TRIALS) }, dt);
+  }
   if (phase === 'air' || phase === 'offer') {
     const at = Math.max(0, performance.now() - launchAt) / 1000, bt = at - shot.fuse;
     if (bt < 0) {
@@ -360,12 +381,12 @@ function frame(now) {
         if (!audio.muted && size >= 5) navigator.vibrate?.(25 + CONFIG.vibrate * (size - 5));
         verdict.dataset.g = shot.grade; verdict.className = 'show';
         verdict.firstElementChild.textContent = errText(shot.err);
-        verdict.lastElementChild.textContent = t('g' + shot.grade) + (shot.grade ? '\n' + t(shot.err < 0 ? 'short' : 'long') : '');
+        verdict.lastElementChild.textContent = t('g' + shot.grade) + (shot.grade ? '\n' + t(shot.err < 0 ? 'short' : 'long') : shot.streak > 1 ? '\n' + t('combo', String(shot.streak)) : '');
       }
-      if (phase === 'air' && bt > shell.next) {
+      if (phase === 'air' && bt > shell.next + (shot.streak > 1 ? 0.6 + 0.1 * shot.streak : 0)) {
         if (canRedo()) openOffer(); else finish();
       } else if (phase === 'offer' && !busy && bt > shell.next + CONFIG.redoWait) { closeOffer(); finish(); }
-      if (screen === 'result') return;
+      if (screen === 'result' || phase === 'encore') return;
     }
     if (phase !== 'aim') return scene.render({ mode: 'air', t: at, last, base, ...shot }, dt);
   }

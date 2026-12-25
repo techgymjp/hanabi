@@ -16,6 +16,10 @@ const PALETTES = [
   [[1, .5, .15], [.35, 1, .55], [.65, .4, 1]],
 ];
 
+// 小花と、締めの7発が開く場所
+const AROUND = [[-15, -17], [15, -15], [-16, 15], [16, 17], [0, -24], [0, 25]];
+const FINALE = [[-13, 38, -85], [13, 44, -85], [-12, 58, -85], [13, 65, -85], [-1, 72, -85], [1, 34, -85], [0, 53, -85]];
+
 const VP = 'uniform mat4 vp;';
 const MESH_V = `#version 300 es
 ${VP}uniform vec3 off,scl,glow;in vec3 p,c;out vec3 v;
@@ -31,7 +35,7 @@ ${VP}uniform float px;in vec3 p;in vec4 c;in float s;out vec4 v;
 void main(){gl_Position=vp*vec4(p,1.);gl_PointSize=clamp(s*px/max(gl_Position.w,.1),1.5,64.);v=c;}`;
 // d:ゆがみ e:ずれの向き(-1早い 1遅い) t:開いてからの秒数
 const BURST_V = `#version 300 es
-${VP}uniform float px,t,d,e,R,life;uniform mediump float mir;uniform vec3 o,c1,c2,c3;in vec3 dir;in vec3 r;out vec4 v;
+${VP}uniform float px,t,d,e,R,life,gain;uniform mediump float mir;uniform vec3 o,c1,c2,c3;in vec3 dir;in vec3 r;out vec4 v;
 void main(){
  float u=max(0.,t-r.z*.55*min(1.,t*1.4));
  vec3 q=dir+d*.09*vec3(sin(dir.y*5.+1.),sin(dir.x*4.+dir.z*3.),cos(dir.x*6.));
@@ -49,7 +53,7 @@ void main(){
  gl_Position=vp*vec4(w,1.);
  float L=life*(1.-min(.55,.4*d)*r.y);
  float a=(1.-smoothstep(L-.12-.5*min(1.,d),L,t))*(1.-r.z)*(1.-r.z);
- a*=smoothstep(0.,.05,t)*dim;
+ a*=smoothstep(0.,gain<1.?.45:.05,t)*dim*gain;
  float g=length(dir.xy),m1=step(.5,g),m2=step(.8,g),k2=smoothstep(1.05,1.55,t);
  vec3 ca=mix(mix(c1,c2,m1),c3,m2),cb=mix(mix(c3,c1,m1),c2,m2);
  vec3 c=mix(vec3(1.,.93,.8),mix(ca,cb,k2),smoothstep(.03,.25,t));
@@ -270,18 +274,34 @@ export function createScene(canvas, startLevel = 0) {
       gl.bindBuffer(gl.ARRAY_BUFFER, G.tail.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, tailData);
       draw(G.tail, gl.POINTS);
     }
+    // 1つの花火。ずれが大きいほどゆがみ、小さくなる
+    const bloom = (o, t, R, life, err, pal, trail, mirror, gain = 1) => {
+      const a = Math.abs(err), d = clamp((a - CONFIG.perfect) / (CONFIG.fair - CONFIG.perfect), 0, 1) * .5 + clamp((a - CONFIG.fair) / .6, 0, 1) * .8;
+      const r = R * (err < 0 ? 1 - .5 * clamp((a - CONFIG.good) / .8, 0, 1) : 1 - .3 * clamp((a - CONFIG.good) / 1, 0, 1)), u = burstP.u;
+      gl.uniform1f(u.t, t); gl.uniform1f(u.d, d); gl.uniform1f(u.e, Math.sign(err)); gl.uniform1f(u.R, r); gl.uniform1f(u.life, life); gl.uniform1f(u.gain, gain); // 小さい花は粒が重なって白くなるので、暗めにゆっくり明るくする
+      gl.uniform3fv(u.o, o); gl.uniform3fv(u.c1, pal[0]); gl.uniform3fv(u.c2, pal[1]); gl.uniform3fv(u.c3, pal[2]);
+      gl.uniform1f(u.mir, 0); draw(G.burst, gl.POINTS, Q.stars * trail);
+      if (mirror) { gl.uniform1f(u.mir, CONFIG.reflection); draw(G.burst, gl.POINTS, Q.stars * mirror); }
+    };
+    const color = i => PALETTES[i % PALETTES.length];
     if (bt >= 0 && !view.sample && bt < view.shell.life + .2) {
-      const a = Math.abs(view.err), d = clamp((a - CONFIG.perfect) / (CONFIG.fair - CONFIG.perfect), 0, 1) * .5 + clamp((a - CONFIG.fair) / .6, 0, 1) * .8;
-      const size = view.err < 0 ? 1 - .5 * clamp((a - CONFIG.good) / .8, 0, 1) : 1 - .3 * clamp((a - CONFIG.good) / 1, 0, 1), R = view.shell.radius * size;
       gl.useProgram(glowP.p); gl.uniformMatrix4fv(glowP.u.vp, false, vp);
-      gl.uniform3fv(glowP.u.o, pos); gl.uniform1f(glowP.u.R, R * 1.3); gl.uniform3fv(glowP.u.c, pal[0].map(v => v * flash)); draw(G.quad, gl.TRIANGLE_STRIP);
-      const u = burstP.u; gl.useProgram(burstP.p); gl.uniformMatrix4fv(u.vp, false, vp);
-      gl.uniform1f(u.px, px); gl.uniform1f(u.t, bt); gl.uniform1f(u.d, d); gl.uniform1f(u.e, Math.sign(view.err)); gl.uniform1f(u.R, R); gl.uniform1f(u.life, view.shell.life);
-      gl.uniform3fv(u.o, pos); gl.uniform3fv(u.c1, pal[0]); gl.uniform3fv(u.c2, pal[1]); gl.uniform3fv(u.c3, pal[2]);
-      const n = Q.stars * (level > 1 && !view.photo ? Math.ceil(Q.trail / 2) : Q.trail);
-      gl.uniform1f(u.mir, 0); draw(G.burst, gl.POINTS, n);
-      if (level < 1 || view.photo) { gl.uniform1f(u.mir, CONFIG.reflection); draw(G.burst, gl.POINTS, Q.stars * Math.ceil(Q.trail / 2)); }
+      gl.uniform3fv(glowP.u.o, pos); gl.uniform1f(glowP.u.R, view.shell.radius * 1.3); gl.uniform3fv(glowP.u.c, pal[0].map(v => v * flash)); draw(G.quad, gl.TRIANGLE_STRIP);
     }
+    gl.useProgram(burstP.p); gl.uniformMatrix4fv(burstP.u.vp, false, vp); gl.uniform1f(burstP.u.px, px);
+    const half = Math.ceil(Q.trail / 2), low = level > 1 && !view.photo;
+    if (bt >= 0 && !view.sample) {
+      if (bt < view.shell.life + .2) bloom(pos, bt, view.shell.radius, view.shell.life, view.err, pal, low ? half : Q.trail, level < 1 || view.photo ? half : 0);
+      const c = CONFIG.combo; // 連続成功の小花。大輪のまわりに順に開く
+      if (!view.photo) for (let i = 0, n = Math.min(c.max, (view.streak || 0) - 1); i < n; i++) {
+        const t = bt - c.start - i * c.step, [x, y] = AROUND[i];
+        if (t > 0 && t < c.life + .1) bloom([pos[0] + x, pos[1] + y, pos[2]], t, c.radius, c.life, 0, color((view.color || 0) + i + 1), low ? 2 : 4, 0, .5);
+      }
+    }
+    if (view.encore) view.encore.forEach((s, i) => {
+      const e = CONFIG.encore, t = view.t - i * e.step - .3;
+      if (t > 0 && t < s.shell.life + .2) bloom(FINALE[i], t, s.shell.radius * (i === FINALE.length - 1 ? e.last : e.scale), s.shell.life, s.err, color(s.color), low ? 3 : 6, level < 1 ? 2 : 0, .8);
+    });
   }
   // 物差しの印の右端が、画面のどこに見えるか（名札を添えるため）。手元を見ていないときはnull
   function markAt(fuse) {

@@ -10,10 +10,12 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const check = (name, ok, info = '') => { console.log(`${ok ? 'OK ' : 'NG '} ${name} ${info}`); if (!ok) process.exitCode = 1; };
 mkdirSync('shots', { recursive: true });
 // 画面の記録は確認の合否に関わらないので、接続が切れても続ける
-const shot = n => { for (let i = 0; i < 3; i++) try { return writeFileSync(`shots/${n}.png`, run('exec-out', 'screencap', '-p')); } catch { run('wait-for-device'); } };
+const shot = n => { for (let i = 0; i < 3; i++) try { return writeFileSync(`shots/${n}.png`, run('exec-out', 'screencap', '-p')); } catch { try { run('wait-for-device'); } catch { /* 次の操作で判断する */ } } };
+process.on('uncaughtException', e => { console.log('--  接続が切れた', e.message.slice(0, 200)); process.exit(2); });
 const until = async (f, ms, step = 400) => { for (const end = Date.now() + ms; Date.now() < end; await wait(step)) { const v = await f().catch(() => null); if (v) return v; } return null; };
 
 const apk = readdirSync('out', { recursive: true }).find(f => f.endsWith('debug.apk'));
+sh('am', 'force-stop', P);
 run('install', '-r', `out/${apk}`);
 run('logcat', '-c');
 sh('settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed'); // 全画面の案内が操作をふさがないようにする

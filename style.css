@@ -46,6 +46,7 @@ button:active:not(:disabled){transform:scale(.98)}
 #chart li[data-g="0"]::before{background:var(--gold)}#chart li[data-g="1"]::before{background:#fff}
 #chart li::before{scale:var(--s,1)}
 #chart li.trial{opacity:.45}#chart li.trial+li:not(.trial){margin-inline-start:14px}
+#rank{color:var(--gold);font-size:22px;font-weight:800;line-height:1.4}#toNext{font-size:14px;color:#c3c8e6}#toNext:empty{display:none}
 #best{color:#ffe2ae}
 #photo{flex:none;width:auto;height:clamp(260px,46vh,560px);margin-top:6px;border-radius:3px;box-shadow:0 6px 24px #000a;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
 #result nav{margin-top:18px;grid-template-columns:1fr 1fr;width:min(100%,340px)}
@@ -53,7 +54,7 @@ button:active:not(:disabled){transform:scale(.98)}
 
 #streak{color:var(--gold);font-weight:700}#streak:empty{display:none}
 #next{margin-top:12px;font-variant-numeric:tabular-nums}
-[data-mode=show] #streak,[data-mode=show] #next,[data-mode=daily] #chart,[data-mode=daily] #again{display:none}
+[data-mode=show] #streak,[data-mode=show] #next,[data-mode=daily] #chart,[data-mode=daily] #rank,[data-mode=daily] #toNext,[data-mode=daily] #again{display:none}
 
 dialog{margin:auto;width:min(100% - 24px,520px);max-height:calc(100% - 24px);overflow-y:auto;border:0;border-radius:16px;padding:24px 22px;background:#f6ead0;color:#2a1a12;text-align:start;touch-action:pan-y}
 dialog::backdrop{background:#04061acc}

@@ -30,6 +30,14 @@ export const CONFIG = {
   good: 0.2,
   fair: 0.5,
 
+  // 称号。平均のずれがこの秒数以下なら、上から順に最高位〜（どれにも届かなければ見習い）
+  ranks: [0.05, 0.12, 0.25, 0.5],
+
+  // 「お見事！」が続いたとき、大輪のまわりに開く小花の数の上限と、開き始め、間隔
+  combo: { max: 6, start: 0.7, step: 0.2, radius: 8, life: 1.3 },
+  // 締めの一斉打ち上げ。本番7発が、自分の開いた形のまま咲き直す
+  encore: { step: 0.4, scale: 0.46, last: 0.74, time: 5.6, skip: 0.8 },
+
   // 花火
   desktop: { stars: 320, trail: 18, dpr: 2 },
   mobile: { stars: 200, trail: 11, dpr: 1.25 },
@@ -91,6 +99,7 @@ export function dailyShell(key) {
   return { size: sizes[Math.floor(rnd() * sizes.length)], round: { T: pick(CONFIG.apexTime), H: pick(CONFIG.apexHeight) }, color: Math.floor(rnd() * 5) };
 }
 // 表示と判定が食い違わないよう、0.01秒に丸めてから判定する
+export const rankOf = avg => { const i = CONFIG.ranks.findIndex(r => avg <= r); return i < 0 ? 0 : CONFIG.ranks.length - i; };
 export function judge(fuse, round) {
   const err = Math.round((fuse - round.T) * 100) / 100 || 0;
   const a = Math.abs(err);
