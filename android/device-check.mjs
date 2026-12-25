@@ -1,4 +1,4 @@
-// 仮想端末にアプリを入れ、起動・1発・共有・保存・戻るを確かめる（GitHub Actions用）
+// 仮想端末にアプリを入れ、起動・広告・1発・ポーズ・保存・共有・終了を確かめる（GitHub Actions用）
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync, readdirSync } from 'node:fs';
 
@@ -8,12 +8,14 @@ const sh = (...a) => run('shell', ...a).toString().trim();
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const check = (name, ok, info = '') => { console.log(`${ok ? 'OK ' : 'NG '} ${name} ${info}`); if (!ok) process.exitCode = 1; };
 mkdirSync('shots', { recursive: true });
-const shot = n => writeFileSync(`shots/${n}.png`, run('exec-out', 'screencap', '-p'));
+// 画面の記録は確認の合否に関わらないので、接続が切れても続ける
+const shot = n => { for (let i = 0; i < 3; i++) try { return writeFileSync(`shots/${n}.png`, run('exec-out', 'screencap', '-p')); } catch { run('wait-for-device'); } };
 const until = async (f, ms, step = 400) => { for (const end = Date.now() + ms; Date.now() < end; await wait(step)) { const v = await f().catch(() => null); if (v) return v; } return null; };
 
 const apk = readdirSync('out', { recursive: true }).find(f => f.endsWith('debug.apk'));
 run('install', '-r', `out/${apk}`);
 run('logcat', '-c');
+sh('settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed'); // 全画面の案内が操作をふさがないようにする
 sh('am', 'start', '-W', '-n', `${P}/.MainActivity`);
 
 let ws, id = 0;
@@ -37,13 +39,24 @@ const tap = async sel => sh('input', 'tap', ...await at(sel));
 const screen = () => js('document.body.dataset.screen');
 const front = () => sh('dumpsys', 'activity', 'activities').split('\n').filter(l => /ResumedActivity/.test(l)).join(' ');
 
+// 全画面のテスト広告が出たら閉じて、ゲームに戻るのを待つ
+const inAd = () => /AdActivity/.test(front());
+let adsSeen = 0;
+async function passAd(name) {
+  if (!await until(async () => inAd(), 6000, 300)) return console.log(`--  広告は出なかった（${name}）`);
+  adsSeen++; await wait(2500); shot(`ad-${adsSeen}`);
+  for (let i = 0; i < 15 && inAd(); i++) { sh('input', 'keyevent', 'BACK'); await wait(1500); }
+  check(`広告を閉じて戻る（${name}）`, !inAd());
+  await wait(500);
+}
 ws = await until(connect, 60000, 1000);
 check('アプリ内の表示につながる', !!ws);
 const ready = await until(() => js("!document.querySelector('#start').disabled"), 60000);
 check('準備が終わる', ready, await js("[document.title,innerWidth,innerHeight,devicePixelRatio,navigator.userAgent.match(/Chrome.[0-9]+/)[0]].join(' ')"));
-await wait(2500); shot('1-title');
-await tap('#start'); await wait(1500);
-check('ゲームが始まる', await screen() === 'play', await js("document.querySelector('#count').textContent"));
+check('アプリとして動いている', await js('document.body.classList.contains("app")'), await js("document.querySelector('#version').textContent"));
+await wait(9000); shot('1-title');
+await tap('#start'); await passAd('はじめる');
+check('ゲームが始まる', await until(async () => await screen() === 'play', 10000), await js("document.querySelector('#count').textContent"));
 shot('2-aim');
 const mid = await at('#view');
 sh('input', 'swipe', ...mid, ...mid, '1900');
@@ -52,24 +65,31 @@ const v = await until(() => js("document.querySelector('#verdict.show')?.innerTe
 shot('4-burst');
 check('花火が開き、ずれが出る', !!v, v);
 sh('input', 'keyevent', 'BACK'); await wait(1500);
-check('戻るでタイトルへ', await screen() === 'title');
+check('戻るでポーズ', await js("document.querySelector('#paused').open")); shot('5-pause');
+await tap('#resume'); await passAd('再開');
+check('再開できる', await until(async () => !await js("document.querySelector('#paused').open"), 10000));
+sh('input', 'keyevent', 'HOME'); await wait(2000);
+sh('am', 'start', '-n', `${P}/.MainActivity`); await wait(2500);
+check('別のアプリから戻るとポーズ', await js("document.querySelector('#paused').open"));
+await tap('#quit'); await passAd('タイトルへ');
+check('タイトルへ戻る', await until(async () => await screen() === 'title', 10000));
 
 // 今日の一発の結果画面を出し、写真・保存・共有を試す
 await js(`(()=>{const n=new Date(),p=x=>String(x).padStart(2,'0');localStorage['hanabi.daily']=JSON.stringify({day:n.getFullYear()+'-'+p(n.getMonth()+1)+'-'+p(n.getDate()),fuse:3,err:0.02,grade:0,streak:2})})()`);
 await tap('#daily');
 check('写真ができる', await until(() => js("document.querySelector('#photo').naturalWidth>0"), 20000), await screen());
-await wait(1000); shot('5-photo');
+await wait(1000); shot('6-photo');
 await js("document.querySelector('#save').scrollIntoView()"); await wait(500);
 await tap('#save');
 check('写真が端末に保存される', await until(async () => /hanabi-\d+\.jpg/.test(sh('ls', '/sdcard/Pictures/Hanabi/')), 10000));
 await wait(500); await tap('#share');
 check('共有の画面が出る', await until(async () => /Chooser|Resolver|intentresolver/i.test(front()), 15000));
-await wait(1500); shot('6-share');
+await wait(1500); shot('7-share');
 sh('input', 'keyevent', 'BACK'); await wait(2000);
 check('共有から戻れる', front().includes(P));
-sh('input', 'keyevent', 'BACK'); await wait(1500);
 sh('input', 'keyevent', 'BACK'); await wait(2500);
-check('タイトルで戻ると終わる', !front().includes(P));
+check('結果画面で戻ると終わる', !front().includes(P));
+console.log(`--  全画面のテスト広告が出た回数 ${adsSeen}`);
 
 const log = run('logcat', '-d').toString().split('\n').filter(l => /chromium|AndroidRuntime|jp\.techgym/.test(l));
 writeFileSync('shots/log.txt', log.join('\n'));

@@ -2,6 +2,8 @@ import { CONFIG, PUBLIC_URL, clamp, newRound, climb, judge, dailyShell, shellOf,
 import { LANGS, lang, detect, setLang, t, errText, dateText } from './i18n.js';
 import * as audio from './audio.js';
 import { createScene } from './scene.js';
+import * as Ads from './ads.js';
+import { APP_VERSION } from './build-info.js';
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -18,8 +20,9 @@ let screen = 'title', phase = 'aim'; // aim → hold → air → aim …
 const TRIALS = CONFIG.trial.length;
 let order; // 10発ぶんの号数
 const shellName = n => t('shell', String(n));
-let round, results, size, shell, last, base, downAt, launchAt, shot, hiddenAt = 0, pointer = null, tickAt = 0, resultNote;
+let round, results, size, shell, last, base, downAt, launchAt, shot, frozenAt = 0, paused = false, busy = false, pointer = null, tickAt = 0, resultNote;
 let ready = false;
+let redo = null, redos = 0; // アプリ版の打ち直し：やり直す1発と、使った回数
 let daily = null; // 今日の一発を遊んでいる間だけ入る
 
 /* ---- 言語 ---- */
@@ -27,6 +30,7 @@ const select = $('lang');
 for (const k in LANGS) select.add(new Option(LANGS[k][0], k));
 function applyLang(l) {
   setLang(l); select.value = l;
+  $('privacy').href = l === 'ja' ? 'https://techgym.jp/privacy-policy/' : 'https://techgym.jp/privacy-policy-en/';
   $('start').textContent = t(scene ? ready ? 'start' : 'loading' : 'nogl');
   dailyButton();
 }
@@ -82,13 +86,14 @@ applyLang(detect(store.get('lang')));
 select.onchange = () => { store.set('lang', select.value); applyLang(select.value); };
 
 /* ---- 進行 ---- */
-function show(s) { screen = document.body.dataset.screen = s; }
+function show(s) { screen = document.body.dataset.screen = s; Ads.setBanner(s !== 'play'); }
 function startRound() {
-  daily = null; round = newRound(round); order = newOrder(); results = [];
+  daily = null; round = newRound(round); order = newOrder(); results = []; redo = null; redos = 0;
   show('play'); toAim();
 }
 function toAim() {
-  phase = 'aim'; shot = null; pointer = null;
+  phase = 'aim'; shot = null; pointer = null; closeOffer();
+  if (frozenAt) frozenAt = performance.now(); // 止まっていた時間を、これから始める1発に足さない
   tagFuse = 0; verdict.className = ''; burn.style.display = 'none';
   if (daily) {
     $('count').textContent = `${t('daily')}  ${dateText(daily.date)}`;
@@ -99,9 +104,9 @@ function toAim() {
   size = order[n]; shell = shellOf(size);
   $('count').textContent = trial ? `${t('trial')} ${n + 1} / ${TRIALS}` : `${t('main')} ${n - TRIALS + 1} / ${order.length - TRIALS}`;
   $('size').textContent = shellName(size);
-  const prev = results.at(-1), miss = prev && prev.grade > 0;
-  $('last').textContent = prev ? `${t('last')}: ${trial ? '' : shellName(prev.size) + ' '}${errText(prev.err)}` : '';
-  if (trial) { // 赤い印：前回切った長さ。矢印は次に動かす向き
+  const prev = redo || results.at(-1), miss = prev && prev.grade > 0;
+  $('last').textContent = prev ? `${t('last')}: ${trial || redo ? '' : shellName(prev.size) + ' '}${errText(prev.err)}` : '';
+  if (trial || redo) { // 赤い印：前回切った長さ。矢印は次に動かす向き
     last = prev?.fuse || 0; base = 0;
     hint.textContent = !prev ? t('hold') : t(!miss ? 'same' : prev.err < 0 ? 'longer' : 'shorter');
     if (prev) setTag(last, t('last'), !miss ? '' : prev.err < 0 ? '↓' : '↑');
@@ -138,6 +143,7 @@ function release(e, id) {
   launchAt = performance.now(); phase = 'air'; pointer = null;
   hint.textContent = $('last').textContent = $('size').textContent = '';
   burn.style.display = 'block'; burn.style.height = 44 * fuse / CONFIG.rulerMax + '%';
+  redo = null;
   if (daily) saveDaily();
   placeTag();
   audio.flight(fuse, path.T, shot.grade, shell);
@@ -155,9 +161,9 @@ function finish() {
   const record = !Number.isNaN(old) && avg < old;
   if (Number.isNaN(old) || record) store.set('best.show', avg);
   resultNote = avg;
-  takePhoto(best, avg);
+  takePhoto(best, avg, '', redos ? t('redone', String(redos)) : '');
   $('record').classList.toggle('show', record);
-  $('head').textContent = t('avg');
+  $('head').textContent = t('avg') + (redos ? ` · ${t('redone', String(redos))}` : '');
   $('avg').textContent = t('sec', avg);
   $('best').textContent = t('best');
   $('chart').replaceChildren(...results.map((r, i) => {
@@ -168,9 +174,67 @@ function finish() {
   phase = 'aim'; shot = null; document.body.dataset.mode = 'show'; show('result'); $('result').scrollTop = 0; saveLevel();
 }
 
+/* ---- アプリ版の広告、打ち直し、ポーズ（ウェブ版では働かない） ---- */
+async function withAd(next) {
+  if (!Ads.available) return next();
+  if (busy) return;
+  busy = true;
+  try { await Ads.showInterstitial(); } finally { busy = false; }
+  next();
+}
+// 打ち直せるのは、本番で大きく外した1発だけ。同じ玉、同じ上がり方なので、直せば必ず当たる
+const canRedo = () => Ads.canReward && !daily && results.length >= TRIALS && shot.grade >= 2 && redos < CONFIG.redoMax;
+function openOffer() {
+  phase = 'offer'; $('play').classList.add('offer'); $('offer').hidden = false; $('redo').disabled = $('skip').disabled = false;
+  $('redo').textContent = t('redo', String(CONFIG.redoMax - redos));
+}
+function closeOffer() { $('offer').hidden = true; $('play').classList.remove('offer'); }
+$('skip').onclick = () => { if (phase === 'offer' && !busy) { closeOffer(); finish(); } };
+$('redo').onclick = async () => {
+  if (phase !== 'offer' || busy) return;
+  busy = $('redo').disabled = $('skip').disabled = true;
+  const got = await Ads.showRewarded();
+  busy = false;
+  if (got === 'unavailable') toast(t('noad'));
+  if (phase !== 'offer') return;
+  if (got !== 'rewarded') { closeOffer(); return finish(); }
+  redos++; redo = { size, ...shot }; toAim();
+};
+// 画面が隠れている間、ポーズ中、広告の間は、時間と音を止める
+function hold() {
+  const stop = document.hidden || paused || Ads.showing, now = performance.now();
+  if (stop) frozenAt ||= now;
+  else if (frozenAt) { launchAt += now - frozenAt; frozenAt = 0; }
+  audio.pause(stop);
+}
+Ads.onShowing(hold);
+function pauseGame() {
+  if (screen !== 'play' || paused || busy) return;
+  cancel(); paused = true; $('paused').showModal(); Ads.setBanner(true); hold();
+}
+function unpause() { paused = false; $('paused').close(); Ads.setBanner(screen !== 'play'); hold(); }
+$('stop').onclick = pauseGame;
+$('resume').onclick = () => withAd(unpause);
+$('quit').onclick = () => withAd(() => { audio.stopAll(); phase = 'aim'; shot = null; closeOffer(); goTitle(); unpause(); });
+$('paused').addEventListener('cancel', e => e.preventDefault());
+if (Ads.native) {
+  document.body.classList.add('app'); Ads.setBanner(true);
+  $('about').hidden = false; $('version').textContent = APP_VERSION;
+  $('adset').onclick = Ads.showPrivacyOptions;
+  Ads.initDone.then(() => { $('adset').hidden = !Ads.privacyRequired; });
+  // 戻る：説明を閉じる、ポーズ、再開。タイトルと結果では終了
+  Ads.plugin('App')?.addListener('backButton', () => {
+    if (busy || Ads.showing) return;
+    if ($('help').open) $('close').click();
+    else if (paused) $('resume').click();
+    else if (screen === 'play') pauseGame();
+    else Ads.plugin('App').exitApp();
+  });
+}
+
 /* ---- 写真 ---- */
 let photoFile = null;
-function takePhoto(best, avg, date) {
+function takePhoto(best, avg, date, note) {
   const { width: w, height: h } = CONFIG.photo, m = 40, c = document.createElement('canvas'), g = c.getContext('2d');
   c.width = w + m * 2; c.height = h + m + 210;
   g.fillStyle = '#fbf6ea'; g.fillRect(0, 0, c.width, c.height);
@@ -185,6 +249,7 @@ function takePhoto(best, avg, date) {
   put(PUBLIC_URL.replace(/^https:\/\/|\/$/g, ''), a, y + 180, 24, 400, '#7a6656', false, 600);
   put(date ? `${t('daily')} ${date}` : t('avg'), b, y + 52, 28, 600, '#7a6656', true, 340);
   put(t('sec', avg), b, y + 132, 78, 800, '#2a1a12', true, 340);
+  if (note) put(note, b, y + 180, 24, 400, '#7a6656', true, 340);
   photoFile = null;
   const img = $('photo'); img.alt = `${t(date ? 'daily' : 'best')}: ${shellName(best.size)} ${errText(best.err)}`;
   c.toBlob(blob => {
@@ -193,15 +258,18 @@ function takePhoto(best, avg, date) {
     photoFile = new File([blob], 'hanabi.jpg', { type: 'image/jpeg' });
   }, 'image/jpeg', 0.9);
 }
-// Androidアプリの中では、共有と保存を端末の機能に渡す
-const app = window.HanabiApp;
+// アプリでは、共有と保存を端末の機能に渡す
+const Photo = Ads.plugin('Photo');
 const photoData = () => new Promise(done => {
   if (!photoFile) return done('');
   const r = new FileReader(); r.onload = () => done(r.result.split(',')[1]); r.onerror = () => done(''); r.readAsDataURL(photoFile);
 });
 $('save').onclick = async () => {
   if (!photoFile) return;
-  if (app) return app.save(await photoData(), t('saved'));
+  if (Photo) { // 写真フォルダに直接入れられない古い端末では、保存先を選べる共有画面を出す
+    try { await Photo.save({ data: await photoData() }); toast(t('saved')); } catch { shareApp(); }
+    return;
+  }
   const a = document.createElement('a'); a.href = $('photo').src; a.download = photoFile.name; a.click();
 };
 
@@ -218,32 +286,32 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { if (e.code === 'Space' && screen === 'play') { e.preventDefault(); release(e, 'key'); } });
 addEventListener('blur', () => cancel());
 document.addEventListener('visibilitychange', () => {
-  audio.pause(document.hidden);
-  if (document.hidden) { saveLevel(); hiddenAt = performance.now(); cancel(); }
-  else if (hiddenAt) { launchAt += performance.now() - hiddenAt; hiddenAt = 0; }
+  if (document.hidden) { saveLevel(); cancel(); if (Ads.native && !Ads.showing) pauseGame(); }
+  hold();
 });
 
-$('start').onclick = () => { audio.unlock(); $('start').blur(); startRound(); };
-$('again').onclick = () => { audio.unlock(); $('again').blur(); startRound(); };
-// アプリの「戻る」。何かを閉じたらtrue、タイトルならfalse（＝終了）
-window.hanabiBack = () => {
-  if ($('help').open) { $('help').close(); return true; }
-  if (screen === 'title') return false;
-  audio.stopAll(); phase = 'aim'; shot = null; $('home').click(); return true;
-};
-$('daily').onclick = () => { audio.unlock(); $('daily').blur(); startDaily(); };
-$('home').onclick = () => { titleAt = performance.now(); daily = null; dailyButton(); show('title'); };
+$('start').onclick = () => { audio.unlock(); $('start').blur(); withAd(startRound); };
+$('again').onclick = () => { audio.unlock(); $('again').blur(); withAd(startRound); };
+$('daily').onclick = () => { audio.unlock(); $('daily').blur(); if (dailyRecord()?.day === dayKey()) startDaily(); else withAd(startDaily); };
+function goTitle() { titleAt = performance.now(); daily = redo = null; dailyButton(); show('title'); }
+$('home').onclick = () => withAd(goTitle);
 $('howto').onclick = () => { $('help').showModal(); $('help').scrollTop = 0; };
-$('close').onclick = () => $('help').close();
+$('close').onclick = () => withAd(() => $('help').close());
 $('mute').onclick = () => { setMute(!audio.muted); store.set('muted', audio.muted ? 1 : ''); $('mute').blur(); };
 function setMute(m) { audio.setMuted(m); $('mute').setAttribute('aria-pressed', !m); }
 setMute(!!store.get('muted'));
 
 let toastTimer;
 function toast(s) { $('toast').textContent = s; $('toast').classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('show'), 1800); }
+async function shareApp(text) {
+  try {
+    const data = await photoData(), files = data ? [(await Photo.cache({ data })).uri] : [];
+    await Ads.plugin('Share').share({ text, files, dialogTitle: t('share') });
+  } catch { /* 共有せずに閉じた */ }
+}
 $('share').onclick = async () => {
-  const text = t(daily ? 'dshare' : 'shareText', resultNote), url = `${PUBLIC_URL}?lang=${lang}`;
-  if (app) return app.share(`${text}\n${url}`, await photoData());
+  const text = t(daily ? 'dshare' : 'shareText', resultNote) + (!daily && redos ? ` (${t('redone', String(redos))})` : ''), url = `${PUBLIC_URL}?lang=${lang}`;
+  if (Photo) return shareApp(`${text}\n${url}`);
   if (navigator.share) {
     const data = { text, url };
     if (photoFile && navigator.canShare?.({ files: [photoFile] })) data.files = [photoFile];
@@ -264,7 +332,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   if (now - prev < 10) return; // 120コマの画面では半分に抑え、電池と発熱を減らす
   const dt = Math.min(0.25, (now - prev) / 1000); prev = now;
-  if (screen === 'result' || $('help').open || document.hidden) return; // 見えない間は描かない
+  if (screen === 'result' || $('help').open || frozenAt) return; // 見えない間は描かない
   if (screen === 'title') {
     if (scene.mobile && now - titleDrawn < 30) return;
     titleDrawn = now;
@@ -280,7 +348,7 @@ function frame(now) {
     if (at < shot.fuse + 0.2) return scene.render({ mode: 'air', t: at, ...shot }, dt);
     toAim();
   }
-  if (phase === 'air') {
+  if (phase === 'air' || phase === 'offer') {
     const at = Math.max(0, performance.now() - launchAt) / 1000, bt = at - shot.fuse;
     if (bt < 0) {
       const k = 1 - at / shot.fuse;
@@ -294,9 +362,12 @@ function frame(now) {
         verdict.firstElementChild.textContent = errText(shot.err);
         verdict.lastElementChild.textContent = t('g' + shot.grade) + (shot.grade ? '\n' + t(shot.err < 0 ? 'short' : 'long') : '');
       }
-      if (bt > shell.next) { finish(); if (screen === 'result') return; }
+      if (phase === 'air' && bt > shell.next) {
+        if (canRedo()) openOffer(); else finish();
+      } else if (phase === 'offer' && !busy && bt > shell.next + CONFIG.redoWait) { closeOffer(); finish(); }
+      if (screen === 'result') return;
     }
-    if (phase === 'air') return scene.render({ mode: 'air', t: at, last, base, ...shot }, dt);
+    if (phase !== 'aim') return scene.render({ mode: 'air', t: at, last, base, ...shot }, dt);
   }
   const fuse = phase === 'hold' ? fuseAt(performance.now()) : CONFIG.fuseMin * 0.4;
   if (phase === 'hold' && fuse >= tickAt + 0.25) { tickAt += 0.25; audio.tick(); }

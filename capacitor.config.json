@@ -1,0 +1,14 @@
+{
+  "appId": "jp.techgym.hanabi",
+  "appName": "花火師",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#04061a"
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}

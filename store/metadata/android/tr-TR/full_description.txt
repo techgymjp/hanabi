@@ -14,4 +14,6 @@ Fitili kes, fırlat, bekle. Tam tepede patlat, kusursuz daireyi yakala!
 
 • Günün atışı: günde tek hak, herkes için aynı fişek. Önce patlamayan bir örnek yükselir; tepeye çıkış süresini tahmin et. Cetveldeki bir büyük çizgi 1 saniyedir.
 
+Çok mu kaçırdın? Reklam izleyip o atışı tekrarla; oyun başına en fazla 5 kez. Çevrimdışı oynanabilir (reklamlar ve paylaşım bağlantı gerektirir).
+
 Gerçek havai fişekleri lisanslı veya izinli kişiler ateşler.

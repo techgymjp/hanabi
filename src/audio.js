@@ -57,6 +57,25 @@ function murmur(sec) {
     return lp(s + noise() * 0.8) * Math.sin(Math.PI * Math.min(1, t / sec)) ** 0.8;
   }, 0.6);
 }
+// 大歓声：大勢の「わーっ」。声の高さは上がってから下がり、口の形（あ）の響きと、ざわめき、指笛を重ねる
+function cheer(sec) {
+  const v = Array.from({ length: 34 }, (_, i) => ({ f: (i % 2 ? 190 : 340) * (0.8 + Math.random() * 0.5), d: Math.random() ** 1.5 * 0.5, p: Math.random(), w: 4 + Math.random() * 3, a: 0.6 + Math.random() * 0.4, e: sec * (0.6 + Math.random() * 0.4) }));
+  const ring = (f, bw) => { let a = 0, b = 0; const q = Math.exp(-Math.PI * bw / SR), c = 2 * q * Math.cos(TAU * f / SR); return x => { const y = (1 - q) * x + c * a - q * q * b; b = a; a = y; return y; }; };
+  const f1 = ring(820, 170), f2 = ring(1280, 220), f3 = ring(2700, 400), n1 = ring(1000, 700);
+  const calls = [[0.5, 0.5, 1700], [1.25, 0.45, 2100], [1.9, 0.6, 1850]]; let wp = 0;
+  return make(sec, t => {
+    let x = 0;
+    for (const o of v) {
+      const u = t - o.d; if (u < 0 || t > o.e) continue;
+      o.p += o.f * (0.85 + 0.35 * Math.min(1, u * 4) - 0.2 * u / sec + 0.02 * Math.sin(TAU * o.w * t)) / SR;
+      x += o.a * (1 - 2 * (o.p % 1)) * Math.min(1, u * 9) * Math.min(1, (o.e - t) * 3);
+    }
+    const n = noise(), s = x + n * 5;
+    let w = 0;
+    for (const [at, len, f] of calls) { const u = (t - at) / len; if (u > 0 && u < 1) { wp += TAU * f * (1 + 0.35 * Math.sin(Math.PI * u)) / SR; w += Math.sin(wp) * Math.sin(Math.PI * u); } }
+    return (f1(s) + 0.8 * f2(s) + 0.35 * f3(s) + 0.5 * n1(n * 6) + 0.12 * w) * Math.min(1, t * 5) * (1 - t / sec) ** 0.7;
+  }, 0.85);
+}
 
 export async function prepare() {
   const crick = lowpass(0.02);
@@ -70,6 +89,7 @@ export async function prepare() {
     snip: () => make(0.12, t => noise() * (Math.exp(-t * 90) + (t > 0.05 ? Math.exp(-(t - 0.05) * 120) : 0)), 0.6),
     clap: () => clapping(2.4),
     murmur: () => murmur(1.6),
+    cheer: () => cheer(3.8),
     night: () => make(4, t => crick(noise()) * 2 + 0.16 * Math.sin(TAU * 3900 * t) * (t % 1 < 0.4 ? Math.max(0, Math.sin(TAU * 20 * t)) * Math.sin(Math.PI * (t % 1) / 0.4) : 0), 0.25),
   };
   for (const k in jobs) { buf[k] = jobs[k](); await new Promise(r => setTimeout(r)); }
@@ -129,6 +149,7 @@ export function flight(fuse, apex, grade, shell, sample) {
   play('burst', b, (grade === 3 ? 0.6 : 1) / Math.max(1, shell.pitch), shell.pitch * (grade === 3 ? 1.25 : 1));
   for (const [d, v] of CONFIG.echo) play('echo', b + d, v / Math.max(1, shell.pitch), shell.pitch);
   play('crackle', b + 0.35, 0.16, shell.pitch);
-  if (grade < 2) play('clap', b + 0.45, grade ? 0.4 : 0.75);
+  if (grade < 2) play('clap', b + 0.45, grade ? 0.4 : 0.6);
   else play('murmur', b + 0.4, 0.45);
+  if (!grade) play('cheer', b + 0.5, 1.2); // 頂点ぴったりのときだけ
 }

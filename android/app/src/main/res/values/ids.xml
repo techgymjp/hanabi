@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="title_activity_main" translatable="false">@string/app_name</string>
+    <string name="package_name" translatable="false">jp.techgym.hanabi</string>
+    <string name="custom_url_scheme" translatable="false">jp.techgym.hanabi</string>
+    <!-- AdMob のアプリ ID。今は Google のテスト用。AdMob に「花火師」を登録したら差し替える -->
+    <string name="admob_app_id" translatable="false">ca-app-pub-3940256099942544~3347511713</string>
+</resources>
