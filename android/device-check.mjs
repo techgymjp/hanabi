@@ -1,5 +1,5 @@
 // 仮想端末にアプリを入れ、前半は通信なしで起動・1発・ポーズ・保存・共有・終了を、後半は通信ありで広告を確かめる（GitHub Actions用）
-setTimeout(() => { console.log('NG  時間切れ'); process.exit(1); }, 9 * 60000);
+setTimeout(() => { console.log('NG  時間切れ'); process.exit(1); }, 11 * 60000);
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync, readdirSync } from 'node:fs';
 
@@ -17,7 +17,21 @@ const until = async (f, ms, step = 400) => { for (const end = Date.now() + ms; D
 const apk = readdirSync('out', { recursive: true }).find(f => f.endsWith('debug.apk'));
 sh('am', 'force-stop', P);
 run('install', '-r', `out/${apk}`);
+// 仮想端末のほかのアプリが固まったときの窓が、操作をふさがないようにする。このアプリが固まった場合は、最後に記録を見て不合格にする
+sh('settings', 'put', 'global', 'hide_error_dialogs', '1');
+sh('am', 'broadcast', '-a', 'android.intent.action.CLOSE_SYSTEM_DIALOGS');
+// 起動直後は裏の処理で重いので、落ち着くまで待つ
+const load = () => +sh('cat', '/proc/loadavg').split(' ')[0];
+await until(async () => load() < 3, 120000, 5000);
+console.log('--  仮想端末の負荷', load());
 run('logcat', '-c');
+process.on('exit', () => {
+  try {
+    const anr = run('logcat', '-d').toString().split('\n').filter(l => /ANR in /.test(l));
+    for (const l of anr) console.log('--  応答なし', l.slice(0, 200));
+    if (anr.some(l => l.includes(P))) { console.log('NG  このアプリが応答しなくなった'); process.exitCode = 1; }
+  } catch { /* 接続が切れているとき */ }
+});
 sh('settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed'); // 全画面の案内が操作をふさがないようにする
 const net = v => sh('cmd', 'connectivity', 'airplane-mode', v); // enable で通信が切れる
 net('enable'); await wait(5000);
