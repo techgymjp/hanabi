@@ -34,9 +34,17 @@ const js = expression => new Promise((ok, ng) => {
   ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression, returnByValue: true, awaitPromise: true } }));
   setTimeout(() => ng(Error('timeout')), 15000);
 });
-// カメラ穴のぶん表示が下がる端末があるので、その高さを足してタップする（操作バーは隠れている）
-const screenH = +sh('wm', 'size').match(/x(\d+)/)[1];
-const top = async () => screenH - Math.round(await js('innerHeight*devicePixelRatio'));
+// カメラ穴のぶん表示が下がる端末があるので、空いている所を一度触り、画面側が受けた位置とのずれを測る
+async function measure() {
+  await js("window.__y=null;addEventListener('pointerdown',e=>{__y=e.clientY*devicePixelRatio},{once:true,capture:true})");
+  sh('input', 'tap', '540', '500');
+  const y = await until(() => js('__y'), 5000, 200);
+  if (y !== null) return Math.round(500 - y);
+  console.log('--  触れない。前にある画面：', sh('dumpsys', 'window').split('\n').filter(l => /mCurrentFocus|mFocusedApp/.test(l)).join(' ').trim());
+  sh('uiautomator', 'dump', '/sdcard/u.xml');
+  console.log('--  文字：', [...sh('cat', '/sdcard/u.xml').matchAll(/text="([^"]+)"/g)].map(m => m[1]).join(' / ').slice(0, 400));
+  return null;
+}
 const at = async sel => (await js(`(()=>{const r=document.querySelector('${sel}').getBoundingClientRect(),d=devicePixelRatio;return [(r.left+r.width/2)*d,(r.top+r.height/2)*d].map(Math.round)})()`)).map((v, i) => String(v + (i ? offset : 0)));
 let offset = 0;
 const tap = async sel => sh('input', 'tap', ...await at(sel));
@@ -59,9 +67,10 @@ const ready = await until(() => js("!document.querySelector('#start').disabled")
 check('準備が終わる', ready, await js("[document.title,innerWidth,innerHeight,devicePixelRatio,navigator.userAgent.match(/Chrome.[0-9]+/)[0]].join(' ')"));
 check('アプリとして動いている', await js('document.body.classList.contains("app")'), await js("document.querySelector('#version').textContent"));
 await wait(9000); shot('1-title');
-offset = await top();
+for (let i = 0; i < 4 && (offset = await measure()) === null; i++) { sh('input', 'keyevent', 'BACK'); await wait(4000); }
+check('画面に触れる', offset !== null, `ずれ${offset} 高さ${await js('innerHeight')}`);
 const raw = run('exec-out', 'screencap'), px = (raw.readUInt32LE(0) * 20 + 200) * 4 + 16;
-check('上の余白が夜空の色', raw[px] < 40 && raw[px + 1] < 40 && raw[px + 2] < 80, `${[...raw.subarray(px, px + 3)]} ずれ${offset}`);
+check('上の余白が夜空の色', raw[px] < 40 && raw[px + 1] < 40 && raw[px + 2] < 80, `${[...raw.subarray(px, px + 3)]}`);
 await tap('#start'); await passAd('はじめる');
 check('ゲームが始まる', await until(async () => await screen() === 'play', 10000), await js("document.querySelector('#count').textContent"));
 shot('2-aim');
@@ -70,7 +79,7 @@ sh('input', 'swipe', ...mid, ...mid, '1900');
 await wait(700); shot('3-rise');
 const v = await until(() => js("document.querySelector('#verdict.show')?.innerText.replace(/\\n/g,' ')"), 20000, 150);
 shot('4-burst');
-if (await screen() !== 'play') process.exit(1);
+if (await screen() !== 'play') { console.log('--  ', await js('JSON.stringify([innerHeight,document.querySelector("#start").getBoundingClientRect().top,__y])'), front()); process.exit(1); }
 check('花火が開き、ずれが出る', !!v, v);
 sh('input', 'keyevent', 'BACK'); await wait(1500);
 check('戻るでポーズ', await js("document.querySelector('#paused').open")); shot('5-pause');
