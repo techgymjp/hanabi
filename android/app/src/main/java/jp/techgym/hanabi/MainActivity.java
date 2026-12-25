@@ -17,8 +17,11 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 import android.widget.Toast;
 import androidx.core.content.FileProvider;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -81,7 +84,16 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
-        setContentView(web);
+        // 下の操作バーと重ならないよう、その分だけ画面を上げる
+        FrameLayout box = new FrameLayout(this);
+        box.setBackgroundColor(getColor(R.color.night));
+        box.addView(web);
+        ViewCompat.setOnApplyWindowInsetsListener(box, (v, in) -> {
+            Insets bar = in.getInsets(WindowInsetsCompat.Type.navigationBars());
+            v.setPadding(bar.left, 0, bar.right, bar.bottom);
+            return new WindowInsetsCompat.Builder(in).setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.NONE).build();
+        });
+        setContentView(box);
         web.loadUrl("https://" + HOST + "/index.html");
     }
 
@@ -91,7 +103,8 @@ public class MainActivity extends Activity {
         if (!focus) return;
         WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), web);
         c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-        c.hide(WindowInsetsCompat.Type.systemBars());
+        // 操作バーまで隠すと、初回にAndroidの案内がゲームをふさぐ。隠すのは時計の欄だけにする
+        c.hide(WindowInsetsCompat.Type.statusBars());
     }
 
     @Override
