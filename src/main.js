@@ -131,7 +131,7 @@ const stamp = e => { const n = performance.now(); return e.timeStamp > 0 && Math
 
 function press(e, id) {
   if (phase === 'encore' && performance.now() - launchAt > CONFIG.encore.skip * 1000) return endEncore(); // 触れば結果へ進める
-  if (screen !== 'play' || phase !== 'aim' || pointer !== null || $('help').open) return;
+  if (screen !== 'play' || phase !== 'aim' || pointer !== null || paused || $('help').open) return;
   audio.unlock();
   pointer = id; phase = 'hold'; downAt = stamp(e); tickAt = CONFIG.fuseMin;
   if (results.length < 2 && !daily) hint.textContent = t('release');
@@ -190,7 +190,7 @@ function showResult() {
   phase = 'aim'; shot = null; document.body.dataset.mode = 'show'; show('result'); $('result').scrollTop = 0; saveLevel();
 }
 
-/* ---- アプリ版の広告、打ち直し、ポーズ（ウェブ版では働かない） ---- */
+/* ---- ポーズと、アプリ版の広告、打ち直し（広告と打ち直しはウェブ版では働かない） ---- */
 async function withAd(next) {
   if (!Ads.available) return next();
   if (busy) return;
@@ -229,10 +229,10 @@ function pauseGame() {
   cancel(); paused = true; $('paused').showModal(); Ads.setBanner(true); hold();
 }
 function unpause() { paused = false; $('paused').close(); Ads.setBanner(screen !== 'play'); hold(); }
-$('stop').onclick = pauseGame;
+$('stop').onclick = () => { $('stop').blur(); pauseGame(); };
 $('resume').onclick = () => withAd(unpause);
 $('quit').onclick = () => withAd(() => { audio.stopAll(); phase = 'aim'; shot = null; closeOffer(); goTitle(); unpause(); });
-$('paused').addEventListener('cancel', e => e.preventDefault());
+$('paused').addEventListener('cancel', e => { e.preventDefault(); if (!Ads.native) $('resume').click(); });
 if (Ads.native) {
   document.body.classList.add('app'); Ads.setBanner(true);
   $('about').hidden = false; $('version').textContent = APP_VERSION;
@@ -296,10 +296,12 @@ view.addEventListener('pointerup', e => release(e, e.pointerId));
 view.addEventListener('pointercancel', e => cancel(e.pointerId));
 addEventListener('contextmenu', e => { if (e.target.id !== 'photo') e.preventDefault(); }); // 写真は長押しで保存できる
 addEventListener('keydown', e => {
-  if (e.code !== 'Space' || screen !== 'play') return;
+  if (screen !== 'play' || paused) return; // ポーズ中のキーは、ポーズ画面のボタンに任せる
+  if (e.code === 'Escape') { e.preventDefault(); return pauseGame(); }
+  if (e.code !== 'Space') return;
   e.preventDefault(); if (!e.repeat) press(e, 'key');
 });
-addEventListener('keyup', e => { if (e.code === 'Space' && screen === 'play') { e.preventDefault(); release(e, 'key'); } });
+addEventListener('keyup', e => { if (e.code === 'Space' && screen === 'play' && !paused) { e.preventDefault(); release(e, 'key'); } });
 addEventListener('blur', () => cancel());
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { saveLevel(); cancel(); if (Ads.native && !Ads.showing) pauseGame(); }

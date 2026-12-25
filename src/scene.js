@@ -130,13 +130,13 @@ export function createScene(canvas, startLevel = 0) {
     for (let i = 1; i < rows.length; i++) s.quad([-900, rows[i - 1][0], -300], [900, rows[i - 1][0], -300], [900, rows[i][0], -300], [-900, rows[i][0], -300], rows[i - 1][1], rows[i][1]);
     G.sky = geo(s.a, [3, 3]);
     const w = builder();
-    const hill = (z, base, amp, f, ph, c, d) => { const h = x => base + amp * (Math.sin(x * f + ph) + .5 * Math.sin(x * f * 2.3 + ph * 2) + .15 * Math.sin(x * f * 9)); for (let x = -320; x < 320; x += 5) { const p = h(x), q = h(x + 5); w.tri([x, 0, z], [x + 5, 0, z], [x + 5, q, z], d, d, c); w.tri([x, 0, z], [x + 5, q, z], [x, p, z], d, c, c); } };
+    const hill = (z, base, amp, f, ph, c, d) => { const h = x => base + amp * (Math.sin(x * f + ph) + .5 * Math.sin(x * f * 2.3 + ph * 2) + .15 * Math.sin(x * f * 9)); for (let x = -560; x < 560; x += 5) { const p = h(x), q = h(x + 5); w.tri([x, 0, z], [x + 5, 0, z], [x + 5, q, z], d, d, c); w.tri([x, 0, z], [x + 5, q, z], [x, p, z], d, c, c); } };
     hill(-250, 13, 5, .018, 1, [.055, .052, .11], [.075, .066, .125]);
     hill(-200, 7, 2.6, .034, 4, [.03, .033, .068], [.045, .045, .08]);
     // 川、対岸、手前の土手
-    w.quad([-320, 0, -4.6], [320, 0, -4.6], [320, 0, -60], [-320, 0, -60], [.012, .02, .045], [.03, .036, .078]);
-    w.quad([-320, 0, -60], [320, 0, -60], [320, 0, -150], [-320, 0, -150], [.03, .036, .078], [.085, .072, .13]);
-    w.quad([-320, 0, -149], [320, 0, -149], [320, 2.2, -152], [-320, 2.2, -152], [.012, .014, .025], [.02, .02, .035]);
+    w.quad([-560, 0, -4.6], [560, 0, -4.6], [560, 0, -60], [-560, 0, -60], [.012, .02, .045], [.03, .036, .078]);
+    w.quad([-560, 0, -60], [560, 0, -60], [560, 0, -150], [-560, 0, -150], [.03, .036, .078], [.085, .072, .13]);
+    w.quad([-560, 0, -149], [560, 0, -149], [560, 2.2, -152], [-560, 2.2, -152], [.012, .014, .025], [.02, .02, .035]);
     for (let i = 0; i < 26; i++) { const x = -78 + i * 6.2 + rand() * 2; w.quad([x - .45, .02, -148], [x + .45, .02, -148], [x + .16, .02, -92], [x - .16, .02, -92], [.42, .2, .08], [.04, .04, .08]); }
     w.quad([-40, -.02, 3], [40, -.02, 3], [40, .02, -4.7], [-40, .02, -4.7], [.05, .05, .045], [.028, .036, .034]);
     for (let i = 0; i < 260; i++) { const x = (rand() - .5) * 9, z = -3.4 - rand() * 1.3, h = .1 + rand() * .26, l = (rand() - .5) * .12; w.tri([x - .014, 0, z], [x + .014, 0, z], [x + l, h, z], [.018, .03, .026], [.018, .03, .026], [.07, .085, .055]); }
@@ -172,6 +172,8 @@ export function createScene(canvas, startLevel = 0) {
     const p = [];
     for (let i = 0; i < (mobile ? 130 : 260); i++) { const b = .3 + rand() ** 3 * .7; p.push((rand() - .5) * 560, 24 + rand() * 330, -290, .8, .86, 1, b, 1.2 + b * 1.4); }
     for (let i = 0; i < 26; i++) { const x = -78 + i * 6.2 + rand() * 2; p.push(x, 4.2 + Math.sin(i * 1.9) * .3, -149, 1, .52, .2, .95, 2.6); }
+    const far = rng(5); // 横に広い画面でだけ見える、両端の星
+    for (let i = 0; i < (mobile ? 90 : 180); i++) { const b = .3 + far() ** 3 * .7; p.push((i % 2 ? 1 : -1) * (280 + far() * 270), 24 + far() * 330, -290, .8, .86, 1, b, 1.2 + b * 1.4); }
     G.stars = geo(p, [3, 4, 1]);
     const b = [], n = Q.stars, rim = Math.round(n * .24);
     const rs = Array.from({ length: n }, () => [rand(), rand()]);
@@ -185,7 +187,7 @@ export function createScene(canvas, startLevel = 0) {
   }
   const TN = 26, tailData = new Float32Array(TN * 8); G.tail = geo(tailData, [3, 4, 1], true);
 
-  let W = 0, H = 0, res = 1, pitch = AIM_PITCH, vp = new Float32Array(16), px = 1;
+  let W = 0, H = 0, res = 1, pitch = AIM_PITCH, side = 0, vp = new Float32Array(16), px = 1;
   const lost = { v: false };
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost.v = true; });
   canvas.addEventListener('webglcontextrestored', () => location.reload());
@@ -219,10 +221,10 @@ export function createScene(canvas, startLevel = 0) {
 
   setLevel(startLevel);
 
-  function camera(pitch, half) {
+  function camera(pitch, half, dx = 0) {
     const asp = W / H, f = 1 / Math.tan((half || (asp < .8 ? 35 : 31)) * Math.PI / 180), c = Math.cos(pitch), s = Math.sin(pitch), n = .1, F = 1200, a = (F + n) / (n - F), b = 2 * F * n / (n - F), y = 1.7;
     // 射影 × 上下の回転 × カメラの高さ
-    vp.set([f / asp, 0, 0, 0, 0, f * c, -a * s, s, 0, f * s, a * c, -c, 0, -f * c * y, a * s * y + b, -s * y]);
+    vp.set([f / asp, 0, 0, 0, -dx * s, f * c, -a * s, s, dx * c, f * s, a * c, -c, dx * s * y, -f * c * y, a * s * y + b, -s * y]);
     px = H * .5 * f;
   }
 
@@ -235,9 +237,10 @@ export function createScene(canvas, startLevel = 0) {
     if (air) { pos = [0, heightAt(at, round), depthAt(at)]; pos[0] = TUBE.x * Math.exp(-4 * at); goal = clamp(Math.atan2(pos[1] - 1.7, -pos[2]) - .05, bt > 0 ? .36 : AIM_PITCH, .47); }
     if (view.still) goal = .36;
     pitch += (goal - pitch) * (view.still === 'snap' ? 1 : 1 - Math.exp(-dt * (air ? 7 : 9)));
+    side += ((view.still || W / H < CONFIG.wide ? 0 : CONFIG.shift) - side) * (view.still === 'snap' ? 1 : 1 - Math.exp(-dt * 9));
     const st = air && !view.still && !view.sample ? bt - view.shell.soundDelay : -1;
     const shake = st > 0 && st < .6 && !calm ? Math.sin(st * 70) * Math.exp(-st * 9) * CONFIG.shake * (view.shell.tube - .6) / .68 : 0;
-    if (view.photo) camera((view.photo - 9) * Math.PI / 180, view.photo); else camera(pitch + shake);
+    if (view.photo) camera((view.photo - 9) * Math.PI / 180, view.photo); else camera(pitch + shake, 0, side);
     const pal = PALETTES[(view.color || 0) % PALETTES.length];
     const flash = bt >= 0 && !view.sample ? Math.min(1, bt * 9) * Math.exp(-bt * 1.7) * CONFIG.flash * (calm ? .4 : 1) * (view.grade === 3 ? .5 : 1) : 0;
 

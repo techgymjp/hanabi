@@ -38,6 +38,10 @@ export const CONFIG = {
   // 締めの一斉打ち上げ。本番7発が、自分の開いた形のまま咲き直す
   encore: { step: 0.4, scale: 0.46, last: 0.74, time: 5.6, skip: 0.8 },
 
+  // 横画面：場面を左へ寄せて、右に文字の列を空ける。wideはstyle.cssの6/5と、shiftは列の幅と合わせる
+  wide: 6 / 5,
+  shift: 0.3,
+
   // 花火
   desktop: { stars: 320, trail: 18, dpr: 2 },
   mobile: { stars: 200, trail: 11, dpr: 1.25 },
