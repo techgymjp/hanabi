@@ -17,8 +17,8 @@ const apk = readdirSync('out', { recursive: true }).find(f => f.endsWith('debug.
 run('install', '-r', `out/${apk}`);
 run('logcat', '-c');
 sh('settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed'); // 全画面の案内が操作をふさがないようにする
-const net = v => { sh('svc', 'wifi', v); sh('svc', 'data', v); };
-net('disable'); await wait(3000);
+const net = v => sh('cmd', 'connectivity', 'airplane-mode', v); // enable で通信が切れる
+net('enable'); await wait(5000);
 sh('am', 'start', '-W', '-n', `${P}/.MainActivity`);
 
 let ws, id = 0;
@@ -57,6 +57,7 @@ const front = () => sh('dumpsys', 'activity', 'activities').split('\n').filter(l
 ws = await until(connect, 60000, 1000);
 check('アプリ内の表示につながる', !!ws);
 const ready = await until(() => js("!document.querySelector('#start').disabled"), 60000);
+check('通信が切れている', await js('navigator.onLine') === false);
 check('準備が終わる', ready, await js("[document.title,innerWidth,innerHeight,devicePixelRatio,navigator.userAgent.match(/Chrome.[0-9]+/)[0]].join(' ')"));
 check('アプリとして動いている', await js('document.body.classList.contains("app")'), await js("document.querySelector('#version').textContent"));
 await wait(9000); shot('1-title');
@@ -102,7 +103,7 @@ ws.close();
 
 // 通信を戻し、テスト広告が出て、閉じたらゲームに進むかを見る
 const inAd = () => /AdActivity/.test(front());
-net('enable'); await wait(8000);
+net('disable'); await wait(12000);
 sh('am', 'force-stop', P);
 sh('am', 'start', '-W', '-n', `${P}/.MainActivity`);
 ws = await until(connect, 60000, 1000);
