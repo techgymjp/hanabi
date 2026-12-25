@@ -49,6 +49,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
       - uses: actions/download-artifact@v4
         with: { name: hanabi-android, path: out }
       - run: |
@@ -61,7 +63,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash android/device-check.sh
+          script: node android/device-check.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: device-check, path: shots }
