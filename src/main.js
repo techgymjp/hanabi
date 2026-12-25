@@ -329,7 +329,7 @@ async function shareApp(text) {
   } catch { /* 共有せずに閉じた */ }
 }
 $('share').onclick = async () => {
-  const text = t(daily ? 'dshare' : 'shareText', resultNote) + ` 【${pointText(pointsOf(resultNote))}${daily ? '' : ` ${resultRank}`}】` + (!daily && redos ? ` (${t('redone', String(redos))})` : ''), url = `${PUBLIC_URL}?lang=${lang}`;
+  const text = t(daily ? 'dshare' : 'shareText', resultNote) + ` 【${pointText(pointsOf(resultNote))}${daily ? '' : ` ${resultRank}`}】` + (!daily && redos ? ` (${t('redone', String(redos))})` : '') + ' #techgym', url = `${PUBLIC_URL}?lang=${lang}`;
   if (Photo) return shareApp(`${text}\n${url}`);
   if (navigator.share) {
     const data = { text, url };
