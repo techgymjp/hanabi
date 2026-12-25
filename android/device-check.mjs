@@ -34,7 +34,11 @@ const js = expression => new Promise((ok, ng) => {
   ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression, returnByValue: true, awaitPromise: true } }));
   setTimeout(() => ng(Error('timeout')), 15000);
 });
-const at = async sel => (await js(`(()=>{const r=document.querySelector('${sel}').getBoundingClientRect(),d=devicePixelRatio;return [(r.left+r.width/2)*d,(r.top+r.height/2)*d].map(Math.round)})()`)).map(String);
+// カメラ穴のぶん表示が下がる端末があるので、その高さを足してタップする（操作バーは隠れている）
+const screenH = +sh('wm', 'size').match(/x(\d+)/)[1];
+const top = async () => screenH - Math.round(await js('innerHeight*devicePixelRatio'));
+const at = async sel => (await js(`(()=>{const r=document.querySelector('${sel}').getBoundingClientRect(),d=devicePixelRatio;return [(r.left+r.width/2)*d,(r.top+r.height/2)*d].map(Math.round)})()`)).map((v, i) => String(v + (i ? offset : 0)));
+let offset = 0;
 const tap = async sel => sh('input', 'tap', ...await at(sel));
 const screen = () => js('document.body.dataset.screen');
 const front = () => sh('dumpsys', 'activity', 'activities').split('\n').filter(l => /ResumedActivity/.test(l)).join(' ');
@@ -55,6 +59,9 @@ const ready = await until(() => js("!document.querySelector('#start').disabled")
 check('準備が終わる', ready, await js("[document.title,innerWidth,innerHeight,devicePixelRatio,navigator.userAgent.match(/Chrome.[0-9]+/)[0]].join(' ')"));
 check('アプリとして動いている', await js('document.body.classList.contains("app")'), await js("document.querySelector('#version').textContent"));
 await wait(9000); shot('1-title');
+offset = await top();
+const raw = run('exec-out', 'screencap'), px = (raw.readUInt32LE(0) * 20 + 200) * 4 + 16;
+check('上の余白が夜空の色', raw[px] < 40 && raw[px + 1] < 40 && raw[px + 2] < 80, `${[...raw.subarray(px, px + 3)]} ずれ${offset}`);
 await tap('#start'); await passAd('はじめる');
 check('ゲームが始まる', await until(async () => await screen() === 'play', 10000), await js("document.querySelector('#count').textContent"));
 shot('2-aim');
@@ -63,14 +70,14 @@ sh('input', 'swipe', ...mid, ...mid, '1900');
 await wait(700); shot('3-rise');
 const v = await until(() => js("document.querySelector('#verdict.show')?.innerText.replace(/\\n/g,' ')"), 20000, 150);
 shot('4-burst');
+if (await screen() !== 'play') process.exit(1);
 check('花火が開き、ずれが出る', !!v, v);
 sh('input', 'keyevent', 'BACK'); await wait(1500);
 check('戻るでポーズ', await js("document.querySelector('#paused').open")); shot('5-pause');
 await tap('#resume'); await passAd('再開');
 check('再開できる', await until(async () => !await js("document.querySelector('#paused').open"), 10000));
 sh('input', 'keyevent', 'HOME'); await wait(2000);
-sh('am', 'start', '-n', `${P}/.MainActivity`); await wait(2500);
-check('別のアプリから戻るとポーズ', await js("document.querySelector('#paused').open"));
+sh('am', 'start', '-n', `${P}/.MainActivity`); check('別のアプリから戻るとポーズ', await until(() => js("document.querySelector('#paused').open"), 40000, 1000)); await wait(1000);
 await tap('#quit'); await passAd('タイトルへ');
 check('タイトルへ戻る', await until(async () => await screen() === 'title', 10000));
 
