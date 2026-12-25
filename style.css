@@ -37,7 +37,8 @@ button:active:not(:disabled){transform:scale(.98)}
 #result{background:#060922;overflow-y:auto}
 #result>#record{margin-top:auto}#result>#record:not(.show)+h2{margin-top:auto}#result>:last-child{margin-bottom:auto}
 #result h2{font-size:18px;font-weight:600}
-#avg{font-size:clamp(48px,14vw,72px);font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}
+#avg{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+#score{font-size:clamp(48px,14vw,72px);font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}
 #record{color:var(--gold);font-weight:700;font-size:19px;display:none}
 #record.show{display:block}
 #chart{list-style:none;padding:0;display:flex;flex:none;width:min(100%,340px);height:64px;margin:6px 0 8px;background:linear-gradient(#5a6194,#5a6194) center/100% 1px no-repeat}
@@ -54,7 +55,7 @@ button:active:not(:disabled){transform:scale(.98)}
 
 #streak{color:var(--gold);font-weight:700}#streak:empty{display:none}
 #next{margin-top:12px;font-variant-numeric:tabular-nums}
-[data-mode=show] #streak,[data-mode=show] #next,[data-mode=daily] #chart,[data-mode=daily] #rank,[data-mode=daily] #toNext,[data-mode=daily] #again{display:none}
+[data-mode=show] #streak,[data-mode=show] #next,[data-mode=daily] #chart,[data-mode=daily] #rank,[data-mode=daily] #avg,[data-mode=daily] #toNext,[data-mode=daily] #again{display:none}
 
 dialog{margin:auto;width:min(100% - 24px,520px);max-height:calc(100% - 24px);overflow-y:auto;border:0;border-radius:16px;padding:24px 22px;background:#f6ead0;color:#2a1a12;text-align:start;touch-action:pan-y}
 dialog::backdrop{background:#04061acc}
@@ -93,4 +94,4 @@ dialog button{width:100%;margin-top:18px;color:#fff}
 #offer{width:calc(var(--col) - 24px);right:12px}
 #play.offer #verdict{top:34%;bottom:auto}
 }
-@media(max-height:520px){#title h1{font-size:52px;margin-top:0}#title nav{margin-top:12px;grid-template-columns:1fr 1fr;width:min(100%,480px)}#title nav button,#title nav select{min-height:52px;padding-inline:10px}#hint{min-height:0}#avg{font-size:48px}}
+@media(max-height:520px){#title h1{font-size:52px;margin-top:0}#title nav{margin-top:12px;grid-template-columns:1fr 1fr;width:min(100%,480px)}#title nav button,#title nav select{min-height:52px;padding-inline:10px}#hint{min-height:0}#score{font-size:48px}}

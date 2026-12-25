@@ -32,6 +32,8 @@ export const CONFIG = {
 
   // 称号。平均のずれがこの秒数以下なら、上から順に最高位〜（どれにも届かなければ見習い）
   ranks: [0.05, 0.12, 0.25, 0.5],
+  // 100点満点の点数。[ずれの秒数, 点] の間を直線でつなぐ。称号の境目がちょうど95、85、70、50点になる
+  points: [[0, 100], [0.05, 95], [0.12, 85], [0.25, 70], [0.5, 50], [1.5, 0]],
 
   // 「お見事！」が続いたとき、大輪のまわりに開く小花の数の上限と、開き始め、間隔
   combo: { max: 6, start: 0.7, step: 0.2, radius: 8, life: 1.3 },
@@ -103,6 +105,12 @@ export function dailyShell(key) {
   return { size: sizes[Math.floor(rnd() * sizes.length)], round: { T: pick(CONFIG.apexTime), H: pick(CONFIG.apexHeight) }, color: Math.floor(rnd() * 5) };
 }
 // 表示と判定が食い違わないよう、0.01秒に丸めてから判定する
+export function pointsOf(off) {
+  const p = CONFIG.points, i = p.findIndex(([x]) => off <= x);
+  if (i < 1) return i ? 0 : p[0][1];
+  const [[a, m], [b, n]] = [p[i - 1], p[i]];
+  return Math.floor(m + (n - m) * (off - a) / (b - a) + 1e-6); // 切り捨て。境目に届かない回が、上の称号の点にならないように
+}
 export const rankOf = avg => { const i = CONFIG.ranks.findIndex(r => avg <= r); return i < 0 ? 0 : CONFIG.ranks.length - i; };
 export function judge(fuse, round) {
   const err = Math.round((fuse - round.T) * 100) / 100 || 0;

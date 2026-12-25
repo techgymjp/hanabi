@@ -47,5 +47,6 @@ export function setLang(l) {
   document.querySelectorAll('[data-a]').forEach(e => e.setAttribute('aria-label', table[e.dataset.a]));
 }
 export const t = (k, n) => n === undefined ? table[k] : table[k].replace('{n}', typeof n === 'string' ? n : nf.format(n));
+export const pointText = n => ({ ja: `${n}点`, ko: `${n}점`, 'zh-Hant': `${n} 分` })[lang] || `${n}/100`;
 export const dateText = d => new Intl.DateTimeFormat(lang, { month: 'short', day: 'numeric', numberingSystem: 'latn', calendar: 'gregory' }).format(d);
 export const errText = err => err === 0 ? t('exact') : t(err < 0 ? 'early' : 'late', Math.abs(err));

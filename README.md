@@ -4,7 +4,7 @@
 
 公開先：https://techgymjp.github.io/hanabi/
 
-- 「お見事！」が続くと歓声と小花が増え、10発の最後に本番7発が咲き直す締めがあり、平均のずれで称号が決まる（どれも `src/config.js` の `combo`、`encore`、`ranks`）
+- 「お見事！」が続くと歓声と小花が増え、10発の最後に本番7発が咲き直す締めがあり、平均のずれで100点満点の点数（`points`）と称号が決まる（どれも `src/config.js` の `combo`、`encore`、`ranks`）
 - ウェブ版はビルド不要。`main` に置いたファイルがそのまま GitHub Pages で動く
 - 手元で動かす：`python3 -m http.server` のあと http://localhost:8000/
 - 調整する数値：`src/config.js` に集約（玉の種類と並び、昇る速さ、導火線の伸び、判定の幅、光の粒の数、音の遅れ）

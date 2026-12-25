@@ -1,5 +1,5 @@
-import { CONFIG, PUBLIC_URL, clamp, newRound, climb, judge, dailyShell, shellOf, newOrder, rankOf } from './config.js';
-import { LANGS, lang, detect, setLang, t, errText, dateText } from './i18n.js';
+import { CONFIG, PUBLIC_URL, clamp, newRound, climb, judge, dailyShell, shellOf, newOrder, rankOf, pointsOf } from './config.js';
+import { LANGS, lang, detect, setLang, t, errText, dateText, pointText } from './i18n.js';
 import * as audio from './audio.js';
 import { createScene } from './scene.js';
 import * as Ads from './ads.js';
@@ -69,7 +69,7 @@ function showDaily(rec) {
   resultNote = Math.abs(rec.err);
   $('record').classList.remove('show');
   $('head').textContent = `${t('daily')}  ${dateText(daily.date)}`;
-  $('avg').textContent = t('sec', resultNote);
+  $('score').textContent = pointText(pointsOf(resultNote));
   $('best').textContent = `${errText(rec.err)}  ${t('g' + rec.grade)}`;
   $('streak').textContent = rec.streak > 1 ? t('streak', String(rec.streak)) : '';
   countdown();
@@ -179,8 +179,9 @@ function showResult() {
   $('toNext').textContent = rank < 4 ? t('toNext', Math.round((avg - CONFIG.ranks[3 - rank]) * 100) / 100) : '';
   takePhoto(best, avg, '', resultRank + (redos ? ` · ${t('redone', String(redos))}` : ''));
   $('record').classList.toggle('show', record);
-  $('head').textContent = t('avg') + (redos ? ` · ${t('redone', String(redos))}` : '');
-  $('avg').textContent = t('sec', avg);
+  $('head').textContent = '';
+  $('score').textContent = pointText(pointsOf(avg));
+  $('avg').textContent = `${t('avg')} ${t('sec', avg)}` + (redos ? ` · ${t('redone', String(redos))}` : '');
   $('best').textContent = t('best');
   $('chart').replaceChildren(...results.map((r, i) => {
     const li = document.createElement('li');
@@ -263,8 +264,8 @@ function takePhoto(best, avg, date, note) {
   put(t('title'), a, y + 82, 54, 800, '#2a1a12', false, 600);
   put(`${shellName(best.size)}  ${errText(best.err)}`, a, y + 136, 34, 600, '#b52a16', false, 600);
   put(PUBLIC_URL.replace(/^https:\/\/|\/$/g, ''), a, y + 180, 24, 400, '#7a6656', false, 600);
-  put(date ? `${t('daily')} ${date}` : t('avg'), b, y + 52, 28, 600, '#7a6656', true, 340);
-  put(t('sec', avg), b, y + 132, 78, 800, '#2a1a12', true, 340);
+  put(date ? `${t('daily')} ${date}` : `${t('avg')} ${t('sec', avg)}`, b, y + 52, 28, 600, '#7a6656', true, 340);
+  put(pointText(pointsOf(avg)), b, y + 132, 78, 800, '#2a1a12', true, 340);
   if (note) put(note, b, y + 180, 28, 700, '#b52a16', true, 420);
   photoFile = null;
   const img = $('photo'); img.alt = `${t(date ? 'daily' : 'best')}: ${shellName(best.size)} ${errText(best.err)}`;
@@ -328,7 +329,7 @@ async function shareApp(text) {
   } catch { /* 共有せずに閉じた */ }
 }
 $('share').onclick = async () => {
-  const text = t(daily ? 'dshare' : 'shareText', resultNote) + (daily ? '' : ` 【${resultRank}】`) + (!daily && redos ? ` (${t('redone', String(redos))})` : ''), url = `${PUBLIC_URL}?lang=${lang}`;
+  const text = t(daily ? 'dshare' : 'shareText', resultNote) + ` 【${pointText(pointsOf(resultNote))}${daily ? '' : ` ${resultRank}`}】` + (!daily && redos ? ` (${t('redone', String(redos))})` : ''), url = `${PUBLIC_URL}?lang=${lang}`;
   if (Photo) return shareApp(`${text}\n${url}`);
   if (navigator.share) {
     const data = { text, url };

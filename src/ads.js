@@ -10,7 +10,11 @@ const UNITS = {
     banner: 'ca-app-pub-3940256099942544/6300978111',
   },
   // 本番の広告ユニット（AdMob の「花火師」Android）。空の種類は本番ビルドでは出さない
-  production: { interstitial: '', rewarded: '', banner: '' },
+  production: {
+    interstitial: 'ca-app-pub-6411535997477460/3078222228',
+    rewarded: 'ca-app-pub-6411535997477460/6825895549',
+    banner: 'ca-app-pub-6411535997477460/5221169834',
+  },
 };
 const RETRY_MS = 20000; // 読み込みに失敗したら少し待って再挑戦する
 const cap = window.Capacitor;
