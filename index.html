@@ -28,6 +28,7 @@
   <h1 data-t="title">花火師</h1>
   <nav>
     <button id="start" class="main" disabled data-t="loading">準備中…</button>
+    <button id="daily" disabled></button>
     <button id="howto" data-t="howto">遊び方</button>
     <select id="lang" data-a="language"></select>
   </nav>
@@ -44,10 +45,11 @@
 
 <section id="result">
   <p id="record" data-t="record"></p>
-  <h2 data-t="avg"></h2>
+  <h2 id="head"></h2>
   <p id="avg"></p>
   <ol id="chart" dir="ltr"></ol>
   <p id="best"></p>
+  <p id="streak"></p>
   <img id="photo" width="1080" height="1500" alt="">
   <nav>
     <button id="again" class="main" data-t="again"></button>
@@ -55,11 +57,12 @@
     <button id="save" data-t="save"></button>
     <button id="home" data-t="home"></button>
   </nav>
+  <p id="next"></p>
 </section>
 
 <dialog id="help">
   <h2 data-t="howto" tabindex="-1" autofocus></h2>
-  <ol><li data-t="h1"></li><li data-t="h2"></li><li data-t="h3"></li><li data-t="h4"></li><li data-t="h5"></li><li data-t="h6"></li></ol>
+  <ol><li data-t="h1"></li><li data-t="h2"></li><li data-t="h3"></li><li data-t="h4"></li><li data-t="h5"></li><li data-t="h6"></li><li data-t="h7"></li></ol>
   <p class="pc" data-t="pc"></p>
   <p class="note" data-t="real"></p>
   <button id="close" class="main" data-t="close"></button>

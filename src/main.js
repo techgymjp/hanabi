@@ -1,5 +1,5 @@
-import { CONFIG, clamp, newRound, climb, judge } from './config.js';
-import { LANGS, lang, detect, setLang, t, errText } from './i18n.js';
+import { CONFIG, clamp, newRound, climb, judge, dailyShell } from './config.js';
+import { LANGS, lang, detect, setLang, t, errText, dateText } from './i18n.js';
 import * as audio from './audio.js';
 import { createScene } from './scene.js';
 
@@ -8,33 +8,91 @@ const store = {
   get(k) { try { return localStorage.getItem('hanabi.' + k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem('hanabi.' + k, v); } catch { /* 保存できない環境 */ } },
 };
-const scene = createScene($('view'));
+// 前回重かった端末は軽い設定から始める。よくなっているかもしれないので、一段だけ戻して試す
+const weak = navigator.deviceMemory <= 2 || navigator.hardwareConcurrency <= 2 ? 2 : 0;
+const scene = createScene($('view'), Math.max(weak, (parseInt(store.get('level')) || 0) - 1));
+const saveLevel = () => { if (scene) store.set('level', scene.level); };
 const verdict = $('verdict'), hint = $('hint'), burn = $('burn');
 
 let screen = 'title', phase = 'aim'; // aim → hold → air → aim …
 const TRIALS = CONFIG.trial.length, ORDER = [...CONFIG.trial, ...CONFIG.main];
 let round, results, size, shell, last, base, downAt, launchAt, shot, hiddenAt = 0, pointer = null, tickAt = 0, resultNote;
 let ready = false;
+let daily = null; // 今日の一発を遊んでいる間だけ入る
 
 /* ---- 言語 ---- */
 const select = $('lang');
 for (const k in LANGS) select.add(new Option(LANGS[k][0], k));
 function applyLang(l) {
   setLang(l); select.value = l;
-  $('start').textContent = t(ready ? 'start' : 'loading');
+  $('start').textContent = t(scene ? ready ? 'start' : 'loading' : 'nogl');
+  dailyButton();
 }
+/* ---- 今日の一発 ---- */
+const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const dayBefore = () => { const d = new Date(); d.setDate(d.getDate() - 1); return dayKey(d); };
+let dailyMemo = null; // 保存できない環境でも、開いている間は1回に限る
+function dailyRecord() {
+  try { return JSON.parse(store.get('daily')) || dailyMemo; } catch { return dailyMemo; }
+}
+function dailyButton() {
+  const done = dailyRecord()?.day === dayKey();
+  $('daily').textContent = t('daily') + (done ? ' ✓' : '');
+  $('daily').disabled = !ready;
+}
+function startDaily() {
+  const day = dayKey(), rec = dailyRecord();
+  daily = { day, date: new Date(), ...dailyShell(day) };
+  size = daily.size; shell = CONFIG.shells[size]; round = daily.round; results = []; last = base = 0;
+  if (rec?.day === day) return showDaily(rec);
+  // まず、開かない見本を1回見せる
+  const path = climb(round, size), end = path.T + CONFIG.sampleFall;
+  toAim(); phase = 'sample'; hint.textContent = t('sample');
+  shot = { fuse: end, shell, round: path, color: 0, err: 0, grade: 0, sample: true, silent: true };
+  launchAt = performance.now() + 1500;
+  show('play');
+}
+// 打ち上げた時点で記録するので、読み込み直しても打ち直せない
+function saveDaily() {
+  const old = dailyRecord();
+  dailyMemo = { day: daily.day, fuse: shot.fuse, err: shot.err, grade: shot.grade, streak: old?.day === dayBefore() ? (old.streak || 0) + 1 : 1 };
+  store.set('daily', JSON.stringify(dailyMemo));
+}
+function showDaily(rec) {
+  const s = { size, fuse: rec.fuse, err: rec.err, grade: rec.grade, shell, round: climb(round, size), color: daily.color };
+  resultNote = Math.abs(rec.err);
+  $('record').classList.remove('show');
+  $('head').textContent = `${t('daily')}  ${dateText(daily.date)}`;
+  $('avg').textContent = t('sec', resultNote);
+  $('best').textContent = `${errText(rec.err)}  ${t('g' + rec.grade)}`;
+  $('streak').textContent = rec.streak > 1 ? t('streak', String(rec.streak)) : '';
+  countdown();
+  takePhoto(s, resultNote, dateText(daily.date));
+  phase = 'aim'; shot = null; document.body.dataset.mode = 'daily'; show('result'); $('result').scrollTop = 0;
+}
+function countdown() {
+  const n = new Date(), m = Math.max(0, Math.ceil((new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1) - n) / 60000));
+  $('next').textContent = daily.day === dayKey() ? t('next', `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`) : '';
+}
+setInterval(() => { if (screen === 'result' && daily) countdown(); else if (screen === 'title') dailyButton(); }, 15000);
+
 applyLang(detect(store.get('lang')));
 select.onchange = () => { store.set('lang', select.value); applyLang(select.value); };
 
 /* ---- 進行 ---- */
 function show(s) { screen = document.body.dataset.screen = s; }
 function startRound() {
-  round = newRound(round); results = [];
+  daily = null; round = newRound(round); results = [];
   show('play'); toAim();
 }
 function toAim() {
   phase = 'aim'; shot = null; pointer = null;
   verdict.className = ''; burn.style.display = 'none';
+  if (daily) {
+    $('count').textContent = `${t('daily')}  ${dateText(daily.date)}`;
+    $('size').textContent = t(size); $('last').textContent = ''; hint.textContent = t('ruler');
+    return;
+  }
   const n = results.length, trial = n < TRIALS;
   size = ORDER[n]; shell = CONFIG.shells[size];
   $('count').textContent = trial ? `${t('trial')} ${n + 1} / ${TRIALS}` : `${t('main')} ${n - TRIALS + 1} / ${CONFIG.main.length}`;
@@ -53,21 +111,23 @@ function press(e, id) {
   if (screen !== 'play' || phase !== 'aim' || pointer !== null || $('help').open) return;
   audio.unlock();
   pointer = id; phase = 'hold'; downAt = stamp(e); tickAt = CONFIG.fuseMin;
-  if (results.length < 2) hint.textContent = t('release');
+  if (results.length < 2 && !daily) hint.textContent = t('release');
 }
 function release(e, id) {
   if (phase !== 'hold' || pointer !== id) return;
   const fuse = fuseAt(stamp(e));
   const path = climb(round, size);
-  shot = { fuse, shell, round: path, color: results.length, ...judge(fuse, path) };
+  shot = { fuse, shell, round: path, color: daily ? daily.color : results.length, ...judge(fuse, path) };
   launchAt = performance.now(); phase = 'air'; pointer = null;
   hint.textContent = $('last').textContent = $('size').textContent = '';
   burn.style.display = 'block'; burn.style.height = 44 * fuse / CONFIG.rulerMax + '%';
+  if (daily) saveDaily();
   audio.flight(fuse, path.T, shot.grade, shell);
 }
 function cancel(id) { if (phase === 'hold' && (id === undefined || pointer === id)) toAim(); }
 
 function finish() {
+  if (daily) return showDaily(dailyMemo);
   results.push({ size, ...shot });
   if (results.length < ORDER.length) return toAim();
   const real = results.slice(TRIALS); // 記録は本番だけ
@@ -79,6 +139,7 @@ function finish() {
   resultNote = avg;
   takePhoto(best, avg);
   $('record').classList.toggle('show', record);
+  $('head').textContent = t('avg');
   $('avg').textContent = t('sec', avg);
   $('best').textContent = t('best');
   $('chart').replaceChildren(...results.map((r, i) => {
@@ -86,12 +147,12 @@ function finish() {
     li.dataset.g = r.grade; li.dataset.size = r.size; li.classList.toggle('trial', i < TRIALS); li.style.setProperty('--e', clamp(r.err, -1, 1)); li.setAttribute('aria-label', `${t(i < TRIALS ? 'trial' : 'main')} ${t(r.size)} ${errText(r.err)}`);
     return li;
   }));
-  phase = 'aim'; shot = null; show('result');
+  phase = 'aim'; shot = null; document.body.dataset.mode = 'show'; show('result'); $('result').scrollTop = 0; saveLevel();
 }
 
 /* ---- 写真 ---- */
 let photoFile = null;
-function takePhoto(best, avg) {
+function takePhoto(best, avg, date) {
   const { width: w, height: h } = CONFIG.photo, m = 40, c = document.createElement('canvas'), g = c.getContext('2d');
   c.width = w + m * 2; c.height = h + m + 210;
   g.fillStyle = '#fbf6ea'; g.fillRect(0, 0, c.width, c.height);
@@ -104,10 +165,10 @@ function takePhoto(best, avg) {
   put(t('title'), a, y + 82, 54, 800, '#2a1a12', false, 600);
   put(`${t(best.size)}  ${errText(best.err)}`, a, y + 136, 34, 600, '#b52a16', false, 600);
   put(location.host + location.pathname.replace(/\/(index\.html)?$/, ''), a, y + 180, 24, 400, '#7a6656', false, 600);
-  put(t('avg'), b, y + 52, 28, 600, '#7a6656', true, 340);
+  put(date ? `${t('daily')} ${date}` : t('avg'), b, y + 52, 28, 600, '#7a6656', true, 340);
   put(t('sec', avg), b, y + 132, 78, 800, '#2a1a12', true, 340);
   photoFile = null;
-  const img = $('photo'); img.alt = `${t('best')}: ${t(best.size)} ${errText(best.err)}`;
+  const img = $('photo'); img.alt = `${t(date ? 'daily' : 'best')}: ${t(best.size)} ${errText(best.err)}`;
   c.toBlob(blob => {
     if (!blob) return;
     URL.revokeObjectURL(img.src); img.src = URL.createObjectURL(blob);
@@ -133,13 +194,14 @@ addEventListener('keyup', e => { if (e.code === 'Space' && screen === 'play') { 
 addEventListener('blur', () => cancel());
 document.addEventListener('visibilitychange', () => {
   audio.pause(document.hidden);
-  if (document.hidden) { hiddenAt = performance.now(); cancel(); }
+  if (document.hidden) { saveLevel(); hiddenAt = performance.now(); cancel(); }
   else if (hiddenAt) { launchAt += performance.now() - hiddenAt; hiddenAt = 0; }
 });
 
 $('start').onclick = () => { audio.unlock(); $('start').blur(); startRound(); };
 $('again').onclick = () => { audio.unlock(); $('again').blur(); startRound(); };
-$('home').onclick = () => { titleAt = performance.now(); show('title'); };
+$('daily').onclick = () => { audio.unlock(); $('daily').blur(); startDaily(); };
+$('home').onclick = () => { titleAt = performance.now(); daily = null; dailyButton(); show('title'); };
 $('howto').onclick = () => { $('help').showModal(); $('help').scrollTop = 0; };
 $('close').onclick = () => $('help').close();
 $('mute').onclick = () => { setMute(!audio.muted); store.set('muted', audio.muted ? 1 : ''); $('mute').blur(); };
@@ -149,7 +211,7 @@ setMute(!!store.get('muted'));
 let toastTimer;
 function toast(s) { $('toast').textContent = s; $('toast').classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('show'), 1800); }
 $('share').onclick = async () => {
-  const text = t('shareText', resultNote), url = `${location.origin}${location.pathname}?lang=${lang}`;
+  const text = t(daily ? 'dshare' : 'shareText', resultNote), url = `${location.origin}${location.pathname}?lang=${lang}`;
   if (navigator.share) {
     const data = { text, url };
     if (photoFile && navigator.canShare?.({ files: [photoFile] })) data.files = [photoFile];
@@ -168,6 +230,7 @@ let prev = performance.now(), titleAt = prev, titleDrawn = 0;
 const demo = { T: 1.6, H: 54 };
 function frame(now) {
   requestAnimationFrame(frame);
+  if (now - prev < 10) return; // 120コマの画面では半分に抑え、電池と発熱を減らす
   const dt = Math.min(0.25, (now - prev) / 1000); prev = now;
   if (screen === 'result' || $('help').open || document.hidden) return; // 見えない間は描かない
   if (screen === 'title') {
@@ -178,6 +241,13 @@ function frame(now) {
     return;
   }
   scene.measure(dt);
+  if (phase === 'sample') {
+    const at = (now - launchAt) / 1000;
+    if (at < 0) return scene.render({ mode: 'aim', shell, fuse: 0 }, dt);
+    if (shot.silent) { shot.silent = false; $('size').textContent = ''; audio.flight(shot.fuse, shot.round.T, 0, shell, true); }
+    if (at < shot.fuse + 0.2) return scene.render({ mode: 'air', t: at, ...shot }, dt);
+    toAim();
+  }
   if (phase === 'air') {
     const at = Math.max(0, performance.now() - launchAt) / 1000, bt = at - shot.fuse;
     if (bt < 0) {
@@ -203,7 +273,7 @@ function frame(now) {
 
 if (scene) {
   requestAnimationFrame(frame);
-  audio.prepare().catch(() => {}).then(() => { ready = true; $('start').disabled = false; $('start').textContent = t('start'); });
+  audio.prepare().catch(() => {}).then(() => { ready = true; $('start').disabled = false; $('start').textContent = t('start'); dailyButton(); });
 } else {
-  $('start').textContent = 'WebGL2 ✕';
+  $('start').textContent = t('nogl');
 }

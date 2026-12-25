@@ -16,6 +16,9 @@ export const CONFIG = {
   apexHeight: [52, 60],
   distance: 85,                // 開く場所までの奥行き
 
+  // 今日の一発。見本は頂点を過ぎてから、この秒数だけ落ちて消える
+  sampleFall: 1.4,
+
   // 導火線。「長さ」は燃える時間（秒）で表す
   fuseRate: 1.5,               // 1秒押すと何秒分伸びるか
   fuseMin: 0.5,
@@ -64,6 +67,14 @@ export function newRound(prev) {
 export function climb(round, shell) {
   const s = CONFIG.shells[shell];
   return { T: round.T * s.time, H: round.H * s.height };
+}
+// 今日の一発：日付だけで決まるので、全員が同じ玉になる
+export function dailyShell(key) {
+  let h = 2166136261;
+  for (const c of 'hanabi' + key) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  const rnd = () => { h = Math.imul(h ^ (h >>> 15), 2246822519); h = Math.imul(h ^ (h >>> 13), 3266489917); h ^= h >>> 16; return (h >>> 0) / 2 ** 32; };
+  const pick = ([a, b]) => a + rnd() * (b - a), sizes = Object.keys(CONFIG.shells);
+  return { size: sizes[Math.floor(rnd() * sizes.length)], round: { T: pick(CONFIG.apexTime), H: pick(CONFIG.apexHeight) }, color: Math.floor(rnd() * 5) };
 }
 // 表示と判定が食い違わないよう、0.01秒に丸めてから判定する
 export function judge(fuse, round) {

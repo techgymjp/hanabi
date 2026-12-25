@@ -97,7 +97,7 @@ function builder() {
   };
 }
 
-export function createScene(canvas) {
+export function createScene(canvas, startLevel = 0) {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: !mobile, powerPreference: 'high-performance' });
   if (!gl) return null;
   const prog = (v, f, attrs) => {
@@ -190,15 +190,30 @@ export function createScene(canvas) {
     const d = Math.min(devicePixelRatio || 1, Q.dpr) * res, w = Math.round(canvas.clientWidth * d), h = Math.round(canvas.clientHeight * d);
     if (w !== W || h !== H) { canvas.width = W = w; canvas.height = H = h; }
   }
-  addEventListener('resize', resize); resize();
+  addEventListener('resize', resize);
 
   // 動きが重いときは、映り込み、尾の長さ、解像度の順に減らす
-  let slow = 0, seen = 0, level = 0;
+  const LEVELS = [1, 1, 1, .8, .64, CONFIG.minScale];
+  let slow = 0, seen = 0, sum = 0, level = 0, from = null, settled = false;
+  function setLevel(n) { level = clamp(n, 0, LEVELS.length - 1); res = LEVELS[level]; resize(); }
   function measure(dt) {
     if (dt > .2) return;
-    seen++; if (dt > .021) slow++;
-    if (seen >= 60) { if (slow > 24 && ++level > 2 && res > CONFIG.minScale) { res = Math.max(CONFIG.minScale, res * .8); resize(); } seen = slow = 0; }
+    if (settled) return;
+    seen++; sum += dt; if (dt > .021) slow++;
+    if (seen < 60) return;
+    const avg = sum / seen, heavy = slow > 24;
+    seen = slow = sum = 0;
+    if (!heavy) { from = null; return; }
+    // 省電力などで元から30コマに抑えられている端末では、下げても速くならない。そのときは画質を戻す
+    if (from && level >= from.level + 3) {
+      if (avg > from.avg * .92) { settled = true; setLevel(from.level); return; }
+      from = null;
+    }
+    from ||= { avg, level };
+    setLevel(level + 1);
   }
+
+  setLevel(startLevel);
 
   function camera(pitch, half) {
     const asp = W / H, f = 1 / Math.tan((half || (asp < .8 ? 35 : 31)) * Math.PI / 180), c = Math.cos(pitch), s = Math.sin(pitch), n = .1, F = 1200, a = (F + n) / (n - F), b = 2 * F * n / (n - F), y = 1.7;
@@ -216,11 +231,11 @@ export function createScene(canvas) {
     if (air) { pos = [0, heightAt(at, round), depthAt(at)]; pos[0] = TUBE.x * Math.exp(-4 * at); goal = clamp(Math.atan2(pos[1] - 1.7, -pos[2]) - .05, bt > 0 ? .36 : AIM_PITCH, .47); }
     if (view.still) goal = .36;
     pitch += (goal - pitch) * (view.still === 'snap' ? 1 : 1 - Math.exp(-dt * (air ? 7 : 9)));
-    const st = air && !view.still ? bt - view.shell.soundDelay : -1;
+    const st = air && !view.still && !view.sample ? bt - view.shell.soundDelay : -1;
     const shake = st > 0 && st < .6 && !calm ? Math.sin(st * 70) * Math.exp(-st * 9) * CONFIG.shake * (view.shell.tube - .6) / .68 : 0;
     if (view.photo) camera((view.photo - 9) * Math.PI / 180, view.photo); else camera(pitch + shake);
     const pal = PALETTES[(view.color || 0) % PALETTES.length];
-    const flash = bt >= 0 ? Math.min(1, bt * 9) * Math.exp(-bt * 1.7) * CONFIG.flash * (calm ? .4 : 1) * (view.grade === 3 ? .5 : 1) : 0;
+    const flash = bt >= 0 && !view.sample ? Math.min(1, bt * 9) * Math.exp(-bt * 1.7) * CONFIG.flash * (calm ? .4 : 1) * (view.grade === 3 ? .5 : 1) : 0;
 
     gl.viewport(0, 0, W, H); gl.clearColor(.01, .013, .045, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
@@ -247,7 +262,7 @@ export function createScene(canvas) {
     if (air && bt < .25) { // 昇る玉と、その尾。頂点に近づくほど尾が短くなる
       const v = clamp(1 - at / round.T, 0, 1);
       for (let i = 0; i < TN; i++) {
-        const u = Math.max(0, at - i * .016), k = 1 - i / TN, o = i * 8, dead = bt > 0 ? 1 - bt * 4 : 1;
+        const u = Math.max(0, at - i * .016), k = 1 - i / TN, o = i * 8, dead = view.sample ? clamp((view.fuse - t) / .7, 0, 1) : bt > 0 ? 1 - bt * 4 : 1;
         const wob = i * .012 * Math.sin(i * 7 + t * 40);
         tailData.set([TUBE.x * Math.exp(-4 * u) + wob, heightAt(u, round) - i * .05, depthAt(u), 1, .78 - i * .012, .5 - i * .012, (i ? k * k * (.3 + .5 * v) : .9) * dead, (i ? .8 : 1.7) * (.6 + .4 * view.shell.tube)], o);
       }
@@ -255,7 +270,7 @@ export function createScene(canvas) {
       gl.bindBuffer(gl.ARRAY_BUFFER, G.tail.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, tailData);
       draw(G.tail, gl.POINTS);
     }
-    if (bt >= 0 && bt < view.shell.life + .2) {
+    if (bt >= 0 && !view.sample && bt < view.shell.life + .2) {
       const a = Math.abs(view.err), d = clamp((a - CONFIG.perfect) / (CONFIG.fair - CONFIG.perfect), 0, 1) * .5 + clamp((a - CONFIG.fair) / .6, 0, 1) * .8;
       const size = view.err < 0 ? 1 - .5 * clamp((a - CONFIG.good) / .8, 0, 1) : 1 - .3 * clamp((a - CONFIG.good) / 1, 0, 1), R = view.shell.radius * size;
       gl.useProgram(glowP.p); gl.uniformMatrix4fv(glowP.u.vp, false, vp);
@@ -276,5 +291,5 @@ export function createScene(canvas) {
     out.drawImage(canvas, x, y);
     pitch = keep; resize();
   }
-  return { photo, render, measure, mobile };
+  return { photo, render, measure, mobile, get level() { return level; } };
 }

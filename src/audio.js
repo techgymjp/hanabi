@@ -107,7 +107,7 @@ export function stopAll() {
 }
 
 // 開く時刻は打ち上げた時点で決まるので、1発分の音をまとめて予約する
-export function flight(fuse, apex, grade, shell) {
+export function flight(fuse, apex, grade, shell, sample) {
   if (!ctx) return;
   const now = ctx.currentTime, quiet = Math.max(0.12, fuse - CONFIG.hush);
   play('snip', 0, 0.7); play('launch', 0.02, 0.9, shell.pitch);
@@ -123,6 +123,7 @@ export function flight(fuse, apex, grade, shell) {
   const a = ambient.gain;
   a.cancelScheduledValues(now); a.setValueAtTime(0.5, now);
   a.linearRampToValueAtTime(0.12, now + 0.2 * quiet); a.setValueAtTime(0.12, now + quiet); a.linearRampToValueAtTime(0, now + quiet + 0.06);
+  if (sample) { a.linearRampToValueAtTime(0.5, now + fuse + 0.6); return; } // 見本は開かない
   const b = fuse + shell.soundDelay;
   a.setValueAtTime(0, now + b + 0.6); a.linearRampToValueAtTime(0.5, now + b + 2);
   play('burst', b, (grade === 3 ? 0.6 : 1) / Math.max(1, shell.pitch), shell.pitch * (grade === 3 ? 1.25 : 1));
