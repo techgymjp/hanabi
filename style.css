@@ -26,26 +26,28 @@ button:active:not(:disabled){transform:scale(.98)}
 #burn{position:absolute;inset-inline-start:22px;bottom:16%;width:4px;height:44%;display:none}
 #burn i{position:absolute;inset:0;background:#e9d8b0;border-radius:2px;transform-origin:bottom}
 #burn::after{content:"";position:absolute;left:-5px;top:-7px;width:14px;height:14px;border-radius:50%;background:radial-gradient(#fff,#ff9a3c 45%,transparent 70%);transform:translateY(var(--y,0))}
-#verdict{position:absolute;inset-inline:16px;bottom:max(13%,96px);opacity:0;text-shadow:0 2px 10px #04061a}
+#verdict{position:absolute;inset-inline:16px;bottom:max(20%,110px);opacity:0;text-shadow:0 2px 10px #04061a}
 #verdict.show{opacity:1;transition:opacity .15s}
 #verdict b{display:block;font-size:clamp(34px,10vw,56px);line-height:1.2;font-variant-numeric:tabular-nums}
 #verdict span{font-size:19px;color:#ffe2ae}
 #verdict[data-g="0"] b{color:var(--gold)}
 
 #result{background:#060922;overflow-y:auto}
-#result>:first-child{margin-top:auto}#result>:last-child{margin-bottom:auto}
+#result>#record{margin-top:auto}#result>#record:not(.show)+h2{margin-top:auto}#result>:last-child{margin-bottom:auto}
 #result h2{font-size:18px;font-weight:600}
-#avg{font-size:clamp(56px,18vw,92px);font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}
-#record{color:var(--gold);font-weight:700;font-size:19px;visibility:hidden}
-#record.show{visibility:visible}
-#chart{list-style:none;padding:0;display:flex;width:min(100%,340px);height:112px;margin:18px 0 10px;background:linear-gradient(#5a6194,#5a6194) center/100% 1px no-repeat}
+#avg{font-size:clamp(48px,14vw,72px);font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}
+#record{color:var(--gold);font-weight:700;font-size:19px;display:none}
+#record.show{display:block}
+#chart{list-style:none;padding:0;display:flex;flex:none;width:min(100%,340px);height:64px;margin:6px 0 8px;background:linear-gradient(#5a6194,#5a6194) center/100% 1px no-repeat}
 #chart li{flex:1;position:relative}
-#chart li::before{content:"";position:absolute;left:50%;top:calc(50% + var(--e)*48px);width:12px;height:12px;margin:-6px;border-radius:50%;background:#9aa2d0}
+#chart li::before{content:"";position:absolute;left:50%;top:calc(50% + var(--e)*26px);width:12px;height:12px;margin:-6px;border-radius:50%;background:#9aa2d0}
 #chart li[data-g="0"]::before{background:var(--gold)}#chart li[data-g="1"]::before{background:#fff}
 #chart li[data-size=s3]::before{scale:.75}#chart li[data-size=s10]::before{scale:1.4}
 #chart li.trial{opacity:.45}#chart li.trial+li:not(.trial){margin-inline-start:14px}
 #best{color:#ffe2ae}
-#result nav{margin-top:20px}
+#photo{flex:none;width:auto;height:clamp(260px,46vh,560px);margin-top:6px;border-radius:3px;box-shadow:0 6px 24px #000a;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
+#result nav{margin-top:18px;grid-template-columns:1fr 1fr;width:min(100%,340px)}
+#result nav #again,#result nav #home{grid-column:1/-1}
 
 dialog{margin:auto;width:min(100% - 24px,520px);max-height:calc(100% - 24px);overflow-y:auto;border:0;border-radius:16px;padding:24px 22px;background:#f6ead0;color:#2a1a12;text-align:start;touch-action:pan-y}
 dialog::backdrop{background:#04061acc}
@@ -59,4 +61,4 @@ dialog .note{font-size:14px;border-top:1px solid #cdb78f;padding-top:12px}
 dialog button{width:100%;margin-top:18px;color:#fff}
 #toast{position:fixed;z-index:3;left:50%;bottom:32px;transform:translateX(-50%);background:#fff6e4;color:#2a1a12;border-radius:10px;padding:10px 18px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;width:max-content;max-width:90%}
 #toast.show{opacity:1}
-@media(max-height:520px){#title h1{font-size:52px;margin-top:0}nav{margin-top:12px;grid-auto-flow:column;grid-auto-columns:1fr;width:min(100%,620px)}#verdict{bottom:24px}#hint{min-height:0}#chart{height:80px;margin:8px 0}#chart li::before{top:calc(50% + var(--e)*32px)}#avg{font-size:48px}}
+@media(max-height:520px){#title h1{font-size:52px;margin-top:0}nav{margin-top:12px;grid-auto-flow:column;grid-auto-columns:1fr;width:min(100%,620px)}#verdict{bottom:24px}#hint{min-height:0}#avg{font-size:48px}}

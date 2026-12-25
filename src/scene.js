@@ -7,8 +7,13 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const RULER = { x: -0.36, z: -2.2, top: 1.72, len: 1.42 };
 const TUBE = { x: 0.3, z: -2.3, r: 0.19, h: 1.15 };
 const AIM_PITCH = -0.27;
+// 1発の中の色。[中心, 中間, 外周]。途中で隣の色へ移り変わる
 const PALETTES = [
-  [[1, .72, .28], [1, .3, .2]], [[.45, .75, 1], [.8, .55, 1]], [[1, .42, .5], [1, .8, .4]], [[.55, 1, .6], [.95, .95, .55]], [[1, .85, .5], [1, .55, .2]],
+  [[1, .78, .2], [1, .22, .42], [.25, .62, 1]],
+  [[1, .35, .75], [.3, .95, .85], [1, .72, .18]],
+  [[.4, 1, .4], [1, .85, .25], [1, .25, .25]],
+  [[.35, .7, 1], [.75, .4, 1], [1, .45, .65]],
+  [[1, .5, .15], [.35, 1, .55], [.65, .4, 1]],
 ];
 
 const VP = 'uniform mat4 vp;';
@@ -26,23 +31,34 @@ ${VP}uniform float px;in vec3 p;in vec4 c;in float s;out vec4 v;
 void main(){gl_Position=vp*vec4(p,1.);gl_PointSize=clamp(s*px/max(gl_Position.w,.1),1.5,64.);v=c;}`;
 // d:ゆがみ e:ずれの向き(-1早い 1遅い) t:開いてからの秒数
 const BURST_V = `#version 300 es
-${VP}uniform float px,t,d,e,R,life;uniform vec3 o,c1,c2;in vec3 dir;in vec3 r;out vec4 v;
+${VP}uniform float px,t,d,e,R,life;uniform mediump float mir;uniform vec3 o,c1,c2,c3;in vec3 dir;in vec3 r;out vec4 v;
 void main(){
  float u=max(0.,t-r.z*.55*min(1.,t*1.4));
- vec3 q=dir+d*.2*vec3(sin(dir.y*5.+1.),sin(dir.x*4.+dir.z*3.),cos(dir.x*6.));
- q*=1.+d*.3*(r.x-.5);q.y*=1.-.28*d;q.x+=d*.22*dir.y;
+ vec3 q=dir+d*.09*vec3(sin(dir.y*5.+1.),sin(dir.x*4.+dir.z*3.),cos(dir.x*6.));
+ q*=1.+d*.14*(r.x-.5);q.y*=1.-.2*d;q.x+=d*.1*dir.y;
+ float el=atan(o.y-1.7,-o.z),cs=cos(el),sn=sin(el);q=vec3(q.x,q.y*cs-q.z*sn,q.y*sn+q.z*cs); // 円を見る人の正面に向ける
  float k=2.6,x=(1.-exp(-k*u))/(1.-exp(-k*2.));
  vec3 w=o+q*R*x;
- w.y-=(1.1+max(0.,e)*d*3.4)*u*u;
- w.y+=(e<0.?d*7.:-d*9.)*x;
+ w.y-=(1.1+max(0.,e)*d*2.4)*u*u;
+ w.y+=(e<0.?d*5.:-d*6.)*x;
+ float far=length(w.xz),dim=smoothstep(0.,3.,w.y);
+ if(mir>0.){ // 川面：波で縦に縮み、横に揺れる
+  float dep=.016+max(0.,atan(w.y-1.7,far))*.15,D=1.7/tan(dep);
+  w=vec3(w.x/far*D+sin(D*.9+t*7.+r.x*6.)*D*.011,0.,w.z/far*D);dim*=mir*(.65+.35*sin(D*1.7-t*9.+r.y*6.));
+ }
  gl_Position=vp*vec4(w,1.);
  float L=life*(1.-min(.55,.4*d)*r.y);
  float a=(1.-smoothstep(L-.12-.5*min(1.,d),L,t))*(1.-r.z)*(1.-r.z);
- a*=smoothstep(0.,.05,t)*smoothstep(0.,3.,w.y);
- vec3 c=mix(vec3(1.,.93,.8),c1,smoothstep(.05,.4,t));c=mix(c,c2,smoothstep(.95,1.5,t));
+ a*=smoothstep(0.,.05,t)*dim;
+ float g=length(dir.xy),m1=step(.5,g),m2=step(.8,g),k2=smoothstep(1.05,1.55,t);
+ vec3 ca=mix(mix(c1,c2,m1),c3,m2),cb=mix(mix(c3,c1,m1),c2,m2);
+ vec3 c=mix(vec3(1.,.93,.8),mix(ca,cb,k2),smoothstep(.03,.25,t));
  v=vec4(c,a*(r.z==0.?1.:.6));
- gl_PointSize=a<.004?0.:clamp((r.z==0.?1.7:1.25)*px/gl_Position.w,1.5,40.);
+ gl_PointSize=a<.004?0.:clamp((r.z==0.?1.7:1.25)*px/(mir>0.?far:gl_Position.w),1.5,64.);
 }`;
+const BURST_F = `#version 300 es
+precision mediump float;uniform mediump float mir;in vec4 v;out vec4 o;
+void main(){vec2 d=gl_PointCoord*2.-1.;d.y*=mir>0.?2.6:1.;float a=max(0.,1.-dot(d,d));o=vec4(v.rgb*v.a*a*a,1.);}`;
 const GLOW_V = `#version 300 es
 ${VP}uniform vec3 o;uniform float R;in vec2 p;out vec2 v;void main(){v=p;gl_Position=vp*vec4(o+vec3(p*R,0.),1.);}`;
 const GLOW_F = `#version 300 es
@@ -102,7 +118,7 @@ export function createScene(canvas) {
   const draw = (g, mode, n = g.n) => { gl.bindVertexArray(g.vao); gl.drawArrays(mode, 0, n); };
 
   const mesh = prog(MESH_V, MESH_F, ['p', 'c']), dot = prog(DOT_V, DOT_F, ['p', 'c', 's']);
-  const burstP = prog(BURST_V, DOT_F, ['dir', 'r']), glowP = prog(GLOW_V, GLOW_F, ['p']);
+  const burstP = prog(BURST_V, BURST_F, ['dir', 'r']), glowP = prog(GLOW_V, GLOW_F, ['p']);
   const rand = rng(77), G = {};
 
   { // 空（濃紺から地平線のうす紫へ）と遠景
@@ -153,8 +169,13 @@ export function createScene(canvas) {
     for (let i = 0; i < (mobile ? 130 : 260); i++) { const b = .3 + rand() ** 3 * .7; p.push((rand() - .5) * 560, 24 + rand() * 330, -290, .8, .86, 1, b, 1.2 + b * 1.4); }
     for (let i = 0; i < 26; i++) { const x = -78 + i * 6.2 + rand() * 2; p.push(x, 4.2 + Math.sin(i * 1.9) * .3, -149, 1, .52, .2, .95, 2.6); }
     G.stars = geo(p, [3, 4, 1]);
-    const b = [], n = Q.stars;
-    for (let i = 0; i < n; i++) { const y = 1 - (i + .5) / n * 2, r = Math.sqrt(1 - y * y), a = i * 2.399963, q = rand(), w = rand(); for (let j = 0; j < Q.trail; j++) b.push(Math.cos(a) * r, y, Math.sin(a) * r, q, w, j / Q.trail); }
+    const b = [], n = Q.stars, rim = Math.round(n * .24);
+    const rs = Array.from({ length: n }, () => [rand(), rand()]);
+    // 尾の順に並べ、先頭から描く数を減らせば尾が短くなるようにする
+    for (let j = 0; j < Q.trail; j++) for (let i = 0; i < n; i++) { const [q, w] = rs[i];
+      // 一部の星は輪郭の上に等間隔に並べ、円をはっきり見せる
+      if (i < rim) { const a = i / rim * Math.PI * 2; b.push(Math.cos(a), Math.sin(a), 0, q, w, j / Q.trail); continue; }
+      const y = 1 - (i - rim + .5) / (n - rim) * 2, r = Math.sqrt(1 - y * y), a = i * 2.399963; b.push(Math.cos(a) * r, y, Math.sin(a) * r, q, w, j / Q.trail); }
     G.burst = geo(b, [3, 3]);
     G.quad = geo([-1, -1, 1, -1, -1, 1, 1, 1], [2]);
   }
@@ -171,16 +192,16 @@ export function createScene(canvas) {
   }
   addEventListener('resize', resize); resize();
 
-  // 動きが重いときは、解像度を自動で下げる
-  let slow = 0, seen = 0;
+  // 動きが重いときは、映り込み、尾の長さ、解像度の順に減らす
+  let slow = 0, seen = 0, level = 0;
   function measure(dt) {
     if (dt > .2) return;
     seen++; if (dt > .021) slow++;
-    if (seen >= 60) { if (slow > 24 && res > CONFIG.minScale) { res = Math.max(CONFIG.minScale, res * .8); resize(); } seen = slow = 0; }
+    if (seen >= 60) { if (slow > 24 && ++level > 2 && res > CONFIG.minScale) { res = Math.max(CONFIG.minScale, res * .8); resize(); } seen = slow = 0; }
   }
 
-  function camera() {
-    const asp = W / H, f = 1 / Math.tan((asp < .8 ? 70 : 62) * Math.PI / 360), c = Math.cos(pitch), s = Math.sin(pitch), n = .1, F = 1200, a = (F + n) / (n - F), b = 2 * F * n / (n - F), y = 1.7;
+  function camera(pitch, half) {
+    const asp = W / H, f = 1 / Math.tan((half || (asp < .8 ? 35 : 31)) * Math.PI / 180), c = Math.cos(pitch), s = Math.sin(pitch), n = .1, F = 1200, a = (F + n) / (n - F), b = 2 * F * n / (n - F), y = 1.7;
     // 射影 × 上下の回転 × カメラの高さ
     vp.set([f / asp, 0, 0, 0, 0, f * c, -a * s, s, 0, f * s, a * c, -c, 0, -f * c * y, a * s * y + b, -s * y]);
     px = H * .5 * f;
@@ -192,10 +213,12 @@ export function createScene(canvas) {
     const { t = 0, round } = view, air = view.mode === 'air', bt = air ? t - view.fuse : -1;
     const at = air ? Math.min(t, view.fuse) : 0;
     let goal = AIM_PITCH, pos;
-    if (air) { pos = [0, heightAt(at, round), depthAt(at)]; pos[0] = TUBE.x * Math.exp(-4 * at); goal = clamp(Math.atan2(pos[1] - 1.7, -pos[2]) - .05, bt > 0 ? .36 : AIM_PITCH, .56); }
+    if (air) { pos = [0, heightAt(at, round), depthAt(at)]; pos[0] = TUBE.x * Math.exp(-4 * at); goal = clamp(Math.atan2(pos[1] - 1.7, -pos[2]) - .05, bt > 0 ? .36 : AIM_PITCH, .47); }
     if (view.still) goal = .36;
     pitch += (goal - pitch) * (view.still === 'snap' ? 1 : 1 - Math.exp(-dt * (air ? 7 : 9)));
-    camera();
+    const st = air && !view.still ? bt - view.shell.soundDelay : -1;
+    const shake = st > 0 && st < .6 && !calm ? Math.sin(st * 70) * Math.exp(-st * 9) * CONFIG.shake * (view.shell.tube - .6) / .68 : 0;
+    if (view.photo) camera((view.photo - 9) * Math.PI / 180, view.photo); else camera(pitch + shake);
     const pal = PALETTES[(view.color || 0) % PALETTES.length];
     const flash = bt >= 0 ? Math.min(1, bt * 9) * Math.exp(-bt * 1.7) * CONFIG.flash * (calm ? .4 : 1) * (view.grade === 3 ? .5 : 1) : 0;
 
@@ -206,7 +229,7 @@ export function createScene(canvas) {
     const one = [1, 1, 1], zero = [0, 0, 0];
     put(zero, one, pal[0].map(v => v * flash * .5)); draw(G.sky, gl.TRIANGLES);
     put(zero, one, pal[0].map(v => v * flash * 4)); draw(G.world, gl.TRIANGLES);
-    if (pitch < .32 && !view.still) {
+    if (pitch < .32 && !view.still && !view.photo) {
       gl.enable(gl.DEPTH_TEST);
       put(zero, one); draw(G.near, gl.TRIANGLES);
       const L = v => v / CONFIG.rulerMax * RULER.len, top = RULER.top;
@@ -233,15 +256,25 @@ export function createScene(canvas) {
       draw(G.tail, gl.POINTS);
     }
     if (bt >= 0 && bt < view.shell.life + .2) {
-      const a = Math.abs(view.err), d = clamp((a - CONFIG.perfect) / (CONFIG.fair - CONFIG.perfect), 0, 1.5);
+      const a = Math.abs(view.err), d = clamp((a - CONFIG.perfect) / (CONFIG.fair - CONFIG.perfect), 0, 1) * .5 + clamp((a - CONFIG.fair) / .6, 0, 1) * .8;
       const size = view.err < 0 ? 1 - .5 * clamp((a - CONFIG.good) / .8, 0, 1) : 1 - .3 * clamp((a - CONFIG.good) / 1, 0, 1), R = view.shell.radius * size;
       gl.useProgram(glowP.p); gl.uniformMatrix4fv(glowP.u.vp, false, vp);
       gl.uniform3fv(glowP.u.o, pos); gl.uniform1f(glowP.u.R, R * 1.3); gl.uniform3fv(glowP.u.c, pal[0].map(v => v * flash)); draw(G.quad, gl.TRIANGLE_STRIP);
       const u = burstP.u; gl.useProgram(burstP.p); gl.uniformMatrix4fv(u.vp, false, vp);
       gl.uniform1f(u.px, px); gl.uniform1f(u.t, bt); gl.uniform1f(u.d, d); gl.uniform1f(u.e, Math.sign(view.err)); gl.uniform1f(u.R, R); gl.uniform1f(u.life, view.shell.life);
-      gl.uniform3fv(u.o, pos); gl.uniform3fv(u.c1, pal[0]); gl.uniform3fv(u.c2, pal[1]);
-      draw(G.burst, gl.POINTS);
+      gl.uniform3fv(u.o, pos); gl.uniform3fv(u.c1, pal[0]); gl.uniform3fv(u.c2, pal[1]); gl.uniform3fv(u.c3, pal[2]);
+      const n = Q.stars * (level > 1 && !view.photo ? Math.ceil(Q.trail / 2) : Q.trail);
+      gl.uniform1f(u.mir, 0); draw(G.burst, gl.POINTS, n);
+      if (level < 1 || view.photo) { gl.uniform1f(u.mir, CONFIG.reflection); draw(G.burst, gl.POINTS, Q.stars * Math.ceil(Q.trail / 2)); }
     }
   }
-  return { render, measure, mobile };
+  // いちばんよかった1発を、同じ計算でもう一度描いて写真にする
+  function photo(shot, size, out, x, y) {
+    const { at, width, height, halfAngle } = CONFIG.photo, keep = pitch;
+    canvas.width = W = width; canvas.height = H = height;
+    render({ mode: 'air', ...shot, t: shot.fuse + at, photo: halfAngle[size] }, 0);
+    out.drawImage(canvas, x, y);
+    pitch = keep; resize();
+  }
+  return { photo, render, measure, mobile };
 }

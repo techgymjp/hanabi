@@ -27,14 +27,19 @@ export const CONFIG = {
   fair: 0.5,
 
   // 花火
-  desktop: { stars: 260, trail: 20, dpr: 2 },
-  mobile: { stars: 150, trail: 12, dpr: 1.25 },
+  desktop: { stars: 320, trail: 18, dpr: 2 },
+  mobile: { stars: 200, trail: 11, dpr: 1.25 },
+  reflection: 0.6,             // 川の映り込みの明るさ
+  photo: { at: 0.95, width: 1000, height: 1250, halfAngle: { s3: 24, s5: 29, s10: 33 } },
   minScale: 0.55,              // 重い端末で解像度を下げる下限
   flash: 0.22,                 // 開いた瞬間の明るさ（強くしすぎない）
 
   // 間と音
   hush: 0.4,                   // 開く直前に静かにする長さ
-  labelDelay: 0.45,            // 光からずれの表示まで
+  labelAfterSound: 0.08,       // 音が届いてからずれの表示まで
+  echo: [[0.55, 0.4], [1.15, 0.2]], // 山びこ。[ドンからの遅れ, 大きさ]
+  shake: 0.006,                // 音が届いたときの揺れ（大玉で最大）
+  vibrate: { s3: 0, s5: 25, s10: 70 }, // 対応する端末だけ。ミリ秒
   volume: 0.8,
 };
 

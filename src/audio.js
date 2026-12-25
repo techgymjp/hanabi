@@ -21,8 +21,18 @@ function boom(sec, f0, decay) {
   return make(sec, t => {
     ph += TAU * (28 + f0 * Math.exp(-t * 9)) / SR;
     const at = Math.min(1, t * 300);
-    return at * (Math.sin(ph) * Math.exp(-t * decay) + a(noise()) * 1.6 * Math.exp(-t * 11) + b(noise()) * 3 * Math.exp(-t * 1.7));
+    // 小さなスピーカーでも低音を感じられるよう、軽くつぶして倍音を足す
+    return at * Math.tanh(1.9 * (Math.sin(ph) * Math.exp(-t * decay) + a(noise()) * 1.6 * Math.exp(-t * 11) + b(noise()) * 3 * Math.exp(-t * 1.7)));
   });
+}
+function echo(sec) {
+  const a = lowpass(0.03), b = lowpass(0.03);
+  return make(sec, t => b(a(noise())) * Math.min(1, t * 9) * Math.exp(-t * 2.6));
+}
+function crackle(sec) {
+  const ev = Array.from({ length: 70 }, () => [Math.random() * (sec - 0.2), 0.2 + Math.random() ** 3]).sort((x, y) => x[0] - y[0]);
+  let i = 0, e = 0;
+  return make(sec, t => { while (i < ev.length && ev[i][0] <= t) e += ev[i++][1]; e *= 0.978; return noise() * e * Math.sin(Math.PI * t / sec); }, 0.6);
 }
 function clapping(sec) {
   const ev = Array.from({ length: 240 }, () => [Math.random() ** 1.3 * (sec - 0.3), 0.3 + Math.random() * 0.7]).sort((a, b) => a[0] - b[0]);
@@ -53,6 +63,8 @@ export async function prepare() {
   const jobs = {
     launch: () => boom(1.4, 90, 5),
     burst: () => boom(3, 70, 2.6),
+    echo: () => echo(1.8),
+    crackle: () => crackle(1.4),
     whistle: () => { let p = 0; const l = lowpass(0.3); return make(2, t => { p += TAU * (1000 + 18 * Math.sin(TAU * 6 * t)) / SR; return Math.sin(p) + 0.25 * l(noise()); }, 0.5); },
     tick: () => make(0.03, t => noise() * Math.exp(-t * 220), 0.35),
     snip: () => make(0.12, t => noise() * (Math.exp(-t * 90) + (t > 0.05 ? Math.exp(-(t - 0.05) * 120) : 0)), 0.6),
@@ -114,6 +126,8 @@ export function flight(fuse, apex, grade, shell) {
   const b = fuse + shell.soundDelay;
   a.setValueAtTime(0, now + b + 0.6); a.linearRampToValueAtTime(0.5, now + b + 2);
   play('burst', b, (grade === 3 ? 0.6 : 1) / Math.max(1, shell.pitch), shell.pitch * (grade === 3 ? 1.25 : 1));
+  for (const [d, v] of CONFIG.echo) play('echo', b + d, v / Math.max(1, shell.pitch), shell.pitch);
+  play('crackle', b + 0.35, 0.16, shell.pitch);
   if (grade < 2) play('clap', b + 0.45, grade ? 0.4 : 0.75);
   else play('murmur', b + 0.4, 0.45);
 }

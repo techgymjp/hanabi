@@ -68,18 +68,19 @@ function release(e, id) {
 function cancel(id) { if (phase === 'hold' && (id === undefined || pointer === id)) toAim(); }
 
 function finish() {
-  results.push({ size, fuse: shot.fuse, err: shot.err, grade: shot.grade });
+  results.push({ size, ...shot });
   if (results.length < ORDER.length) return toAim();
   const real = results.slice(TRIALS); // 記録は本番だけ
   const avg = Math.round(real.reduce((s, r) => s + Math.abs(r.err), 0) / real.length * 100) / 100;
-  const best = real.reduce((a, b) => Math.abs(b.err) < Math.abs(a.err) ? b : a);
+  const best = real.reduce((a, b) => Math.abs(b.err) <= Math.abs(a.err) ? b : a);
   const old = parseFloat(store.get('best.show'));
   const record = !Number.isNaN(old) && avg < old;
   if (Number.isNaN(old) || record) store.set('best.show', avg);
   resultNote = avg;
+  takePhoto(best, avg);
   $('record').classList.toggle('show', record);
   $('avg').textContent = t('sec', avg);
-  $('best').textContent = `${t('best')}: ${t(best.size)} ${errText(best.err)}`;
+  $('best').textContent = t('best');
   $('chart').replaceChildren(...results.map((r, i) => {
     const li = document.createElement('li');
     li.dataset.g = r.grade; li.dataset.size = r.size; li.classList.toggle('trial', i < TRIALS); li.style.setProperty('--e', clamp(r.err, -1, 1)); li.setAttribute('aria-label', `${t(i < TRIALS ? 'trial' : 'main')} ${t(r.size)} ${errText(r.err)}`);
@@ -88,12 +89,42 @@ function finish() {
   phase = 'aim'; shot = null; show('result');
 }
 
+/* ---- 写真 ---- */
+let photoFile = null;
+function takePhoto(best, avg) {
+  const { width: w, height: h } = CONFIG.photo, m = 40, c = document.createElement('canvas'), g = c.getContext('2d');
+  c.width = w + m * 2; c.height = h + m + 210;
+  g.fillStyle = '#fbf6ea'; g.fillRect(0, 0, c.width, c.height);
+  scene.photo(best, best.size, g, m, m);
+  const rtl = document.documentElement.dir === 'rtl', a = rtl ? c.width - m - 8 : m + 8, b = c.width - a, font = getComputedStyle(document.body).fontFamily;
+  const put = (text, x, y, size, weight, color, end, max) => {
+    g.font = `${weight} ${size}px ${font}`; g.fillStyle = color; g.direction = rtl ? 'rtl' : 'ltr'; g.textAlign = end ? 'end' : 'start'; g.fillText(text, x, y, max);
+  };
+  const y = h + m;
+  put(t('title'), a, y + 82, 54, 800, '#2a1a12', false, 600);
+  put(`${t(best.size)}  ${errText(best.err)}`, a, y + 136, 34, 600, '#b52a16', false, 600);
+  put(location.host + location.pathname.replace(/\/(index\.html)?$/, ''), a, y + 180, 24, 400, '#7a6656', false, 600);
+  put(t('avg'), b, y + 52, 28, 600, '#7a6656', true, 340);
+  put(t('sec', avg), b, y + 132, 78, 800, '#2a1a12', true, 340);
+  photoFile = null;
+  const img = $('photo'); img.alt = `${t('best')}: ${t(best.size)} ${errText(best.err)}`;
+  c.toBlob(blob => {
+    if (!blob) return;
+    URL.revokeObjectURL(img.src); img.src = URL.createObjectURL(blob);
+    photoFile = new File([blob], 'hanabi.jpg', { type: 'image/jpeg' });
+  }, 'image/jpeg', 0.9);
+}
+$('save').onclick = () => {
+  if (!photoFile) return;
+  const a = document.createElement('a'); a.href = $('photo').src; a.download = photoFile.name; a.click();
+};
+
 /* ---- 入力 ---- */
 const view = $('view');
 view.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); try { view.setPointerCapture(e.pointerId); } catch { /* 無くても動く */ } press(e, e.pointerId); });
 view.addEventListener('pointerup', e => release(e, e.pointerId));
 view.addEventListener('pointercancel', e => cancel(e.pointerId));
-addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('contextmenu', e => { if (e.target.id !== 'photo') e.preventDefault(); }); // 写真は長押しで保存できる
 addEventListener('keydown', e => {
   if (e.code !== 'Space' || screen !== 'play') return;
   e.preventDefault(); if (!e.repeat) press(e, 'key');
@@ -120,7 +151,9 @@ function toast(s) { $('toast').textContent = s; $('toast').classList.add('show')
 $('share').onclick = async () => {
   const text = t('shareText', resultNote), url = `${location.origin}${location.pathname}?lang=${lang}`;
   if (navigator.share) {
-    try { await navigator.share({ text, url }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    const data = { text, url };
+    if (photoFile && navigator.canShare?.({ files: [photoFile] })) data.files = [photoFile];
+    try { await navigator.share(data); return; } catch (e) { if (e.name === 'AbortError') return; }
   }
   const full = `${text}\n${url}`;
   try { await navigator.clipboard.writeText(full); }
@@ -153,7 +186,8 @@ function frame(now) {
       burn.style.setProperty('--y', (1 - k) * burn.clientHeight + 'px');
     } else {
       if (burn.style.display !== 'none') burn.style.display = 'none';
-      if (bt > CONFIG.labelDelay && !verdict.className) {
+      if (bt > shell.soundDelay + CONFIG.labelAfterSound && !verdict.className) {
+        if (!audio.muted && CONFIG.vibrate[size]) navigator.vibrate?.(CONFIG.vibrate[size]);
         verdict.dataset.g = shot.grade; verdict.className = 'show';
         verdict.firstElementChild.textContent = errText(shot.err);
         verdict.lastElementChild.textContent = t('g' + shot.grade);
