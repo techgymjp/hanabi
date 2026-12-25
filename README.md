@@ -39,7 +39,7 @@
 
 AdMob のアプリ ID は `android/app/src/main/res/values/ids.xml` の `admob_app_id`、本番の広告ユニット ID は `src/ads.js` の `UNITS.production`。空の種類は本番ビルドで出しません。
 `android/app/debug.keystore` は動作確認用 APK だけの鍵です。**Google Play 用の鍵とパスワードはリポジトリに入れない**でください。
-ストアの掲載文は `docs/store/listing.md`、画像と20言語の文は `store/`。アイコンと起動画面の元画像は `assets/`。
+ストアの掲載文と画像（20言語）は `docs/store/`（置き場所は `docs/store/listing.md`）。アイコンと起動画面の元画像は `assets/`。
 
 ## ライセンス
 
