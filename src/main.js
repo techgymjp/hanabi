@@ -1,4 +1,4 @@
-import { CONFIG, clamp, newRound, climb, judge, dailyShell } from './config.js';
+import { CONFIG, PUBLIC_URL, clamp, newRound, climb, judge, dailyShell } from './config.js';
 import { LANGS, lang, detect, setLang, t, errText, dateText } from './i18n.js';
 import * as audio from './audio.js';
 import { createScene } from './scene.js';
@@ -164,7 +164,7 @@ function takePhoto(best, avg, date) {
   const y = h + m;
   put(t('title'), a, y + 82, 54, 800, '#2a1a12', false, 600);
   put(`${t(best.size)}  ${errText(best.err)}`, a, y + 136, 34, 600, '#b52a16', false, 600);
-  put(location.host + location.pathname.replace(/\/(index\.html)?$/, ''), a, y + 180, 24, 400, '#7a6656', false, 600);
+  put(PUBLIC_URL.replace(/^https:\/\/|\/$/g, ''), a, y + 180, 24, 400, '#7a6656', false, 600);
   put(date ? `${t('daily')} ${date}` : t('avg'), b, y + 52, 28, 600, '#7a6656', true, 340);
   put(t('sec', avg), b, y + 132, 78, 800, '#2a1a12', true, 340);
   photoFile = null;
@@ -175,8 +175,15 @@ function takePhoto(best, avg, date) {
     photoFile = new File([blob], 'hanabi.jpg', { type: 'image/jpeg' });
   }, 'image/jpeg', 0.9);
 }
-$('save').onclick = () => {
+// Androidアプリの中では、共有と保存を端末の機能に渡す
+const app = window.HanabiApp;
+const photoData = () => new Promise(done => {
+  if (!photoFile) return done('');
+  const r = new FileReader(); r.onload = () => done(r.result.split(',')[1]); r.onerror = () => done(''); r.readAsDataURL(photoFile);
+});
+$('save').onclick = async () => {
   if (!photoFile) return;
+  if (app) return app.save(await photoData(), t('saved'));
   const a = document.createElement('a'); a.href = $('photo').src; a.download = photoFile.name; a.click();
 };
 
@@ -200,6 +207,12 @@ document.addEventListener('visibilitychange', () => {
 
 $('start').onclick = () => { audio.unlock(); $('start').blur(); startRound(); };
 $('again').onclick = () => { audio.unlock(); $('again').blur(); startRound(); };
+// アプリの「戻る」。何かを閉じたらtrue、タイトルならfalse（＝終了）
+window.hanabiBack = () => {
+  if ($('help').open) { $('help').close(); return true; }
+  if (screen === 'title') return false;
+  audio.stopAll(); phase = 'aim'; shot = null; $('home').click(); return true;
+};
 $('daily').onclick = () => { audio.unlock(); $('daily').blur(); startDaily(); };
 $('home').onclick = () => { titleAt = performance.now(); daily = null; dailyButton(); show('title'); };
 $('howto').onclick = () => { $('help').showModal(); $('help').scrollTop = 0; };
@@ -211,7 +224,8 @@ setMute(!!store.get('muted'));
 let toastTimer;
 function toast(s) { $('toast').textContent = s; $('toast').classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('show'), 1800); }
 $('share').onclick = async () => {
-  const text = t(daily ? 'dshare' : 'shareText', resultNote), url = `${location.origin}${location.pathname}?lang=${lang}`;
+  const text = t(daily ? 'dshare' : 'shareText', resultNote), url = `${PUBLIC_URL}?lang=${lang}`;
+  if (app) return app.share(`${text}\n${url}`, await photoData());
   if (navigator.share) {
     const data = { text, url };
     if (photoFile && navigator.canShare?.({ files: [photoFile] })) data.files = [photoFile];

@@ -1,0 +1,13 @@
+{
+  "name": "花火師 / Fireworks Master",
+  "short_name": "花火師",
+  "start_url": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#04061a",
+  "theme_color": "#04061a",
+  "icons": [
+    { "src": "store/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

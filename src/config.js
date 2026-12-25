@@ -1,4 +1,7 @@
 // 遊び心地に関わる数値はすべてここで調整する。時間は秒、長さは画面内の単位。
+// シェアの文と写真に入れるURL。アプリ版でもこれを使う
+export const PUBLIC_URL = 'https://techgymjp.github.io/hanabi/';
+
 export const CONFIG = {
   // 玉の種類。time と height は、その回の5号玉を1としたときの倍率
   shells: {

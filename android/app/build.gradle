@@ -1,0 +1,44 @@
+plugins { id 'com.android.application' }
+
+// ゲーム本体はリポジトリ直下のウェブ版と同じもの。組み立てるたびに取り込む
+def syncWeb = tasks.register('syncWeb', Sync) {
+    from(rootProject.file('..')) { include 'index.html', 'style.css', 'icon.svg', 'src/**' }
+    into layout.buildDirectory.dir('web')
+}
+def key = System.getenv('KEYSTORE_FILE')
+
+android {
+    namespace 'jp.techgym.hanabi'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'jp.techgym.hanabi'
+        minSdk 26
+        targetSdk 36
+        versionCode((System.getenv('VERSION_CODE') ?: '1') as int)
+        versionName '1.0.0'
+    }
+    signingConfigs {
+        if (key) release {
+            storeFile file(key)
+            storePassword System.getenv('KEYSTORE_PASSWORD')
+            keyAlias System.getenv('KEY_ALIAS')
+            keyPassword System.getenv('KEY_PASSWORD')
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (key) signingConfig signingConfigs.release
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    sourceSets.main.assets.srcDirs = [layout.buildDirectory.dir('web')]
+    bundle { language { enableSplit = false } }
+}
+tasks.named('preBuild') { dependsOn syncWeb }
+
+dependencies {
+    implementation 'androidx.core:core:1.16.0'
+    implementation 'androidx.webkit:webkit:1.14.0'
+}

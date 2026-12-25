@@ -1,0 +1,17 @@
+Potong sumbu, luncurkan, berharap. Mekar di puncak jadi lingkaran sempurna!
+
+• Sumbu memanjang selama kamu menahan. Lepaskan untuk memotongnya, dan kembang api langsung meluncur.
+
+• Setelah meluncur, kamu hanya bisa melihat ke atas dan menunggu.
+
+• Jika mekar di titik tertinggi, bentuknya lingkaran sempurna. Sumbu pendek terlalu cepat, sumbu panjang terlambat.
+
+• 3 tembakan pertama adalah latihan dengan ukuran sedang. Lihat selisihnya dan perbaiki sumbunya. Cara naiknya berubah tiap permainan, tetapi tetap sama selama 10 tembakan.
+
+• Lalu ada 7 tembakan sungguhan. Yang kecil lebih cepat sampai puncak dan yang besar lebih lama, jadi perkirakan dari latihan. Tanda merah adalah potongan terakhir untuk ukuran yang sama, tanda putih untuk ukuran sedang.
+
+• Skormu adalah selisih rata-rata dari 7 tembakan pertunjukan.
+
+• Tembakan hari ini: satu kesempatan per hari dengan kembang api yang sama untuk semua orang. Sebuah contoh yang tidak mekar naik lebih dulu; perkirakan waktunya sampai puncak. Satu garis besar di penggaris adalah 1 detik.
+
+Kembang api sungguhan diluncurkan oleh orang yang memiliki lisensi atau izin.

@@ -1,0 +1,17 @@
+Corta la mecha, lanza y espera. ¡Estalla en lo más alto y forma un círculo!
+
+• La mecha crece mientras mantienes pulsado. Al soltar, se corta y el proyectil sale enseguida.
+
+• Tras el lanzamiento no puedes hacer nada: solo mirar hacia arriba y esperar.
+
+• Si estalla en el punto más alto, forma un círculo perfecto. Una mecha corta estalla antes; una larga, tarde.
+
+• Los 3 primeros disparos son de práctica, con una carcasa mediana. Fíjate en el desvío y corrige la mecha. La subida cambia en cada partida, pero no durante sus 10 disparos.
+
+• Después vienen 7 disparos de verdad. Las pequeñas llegan antes arriba y las grandes después: calcula a partir de la práctica. La marca roja es tu último corte con el mismo tamaño; la blanca, con la mediana.
+
+• Tu resultado es el desvío medio de los 7 disparos de verdad.
+
+• Disparo del día: un intento diario, con la misma carcasa para todos. Primero sube una muestra que no estalla; calcula cuánto tarda en llegar arriba. Cada marca grande de la regla es 1 segundo.
+
+Los fuegos artificiales reales los lanzan profesionales con licencia o autorización.
