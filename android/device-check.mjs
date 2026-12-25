@@ -79,8 +79,10 @@ sh('input', 'keyevent', 'BACK'); await wait(1500);
 check('戻るでポーズ', await js("document.querySelector('#paused').open")); shot('5-pause');
 await tap('#resume');
 check('再開できる', await until(async () => !await js("document.querySelector('#paused').open"), 10000));
-sh('input', 'keyevent', 'HOME'); await wait(2000);
-sh('am', 'start', '-n', `${P}/.MainActivity`); check('別のアプリから戻るとポーズ', await until(() => js("document.querySelector('#paused').open"), 40000, 1000)); await wait(1000);
+await wait(2000);
+sh('input', 'keyevent', 'HOME');
+check('別のアプリに移ると画面が隠れる', await until(() => js('document.hidden'), 20000), front()); await wait(2000);
+sh('am', 'start', '-n', `${P}/.MainActivity`); check('別のアプリから戻るとポーズ', await until(() => js("document.querySelector('#paused').open"), 40000, 1000), await js("[document.hidden,document.body.dataset.screen].join(' ')").catch(() => '返事なし')); await wait(1000);
 await tap('#quit');
 check('タイトルへ戻る', await until(async () => await screen() === 'title', 10000));
 

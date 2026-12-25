@@ -37,7 +37,7 @@ function prepare(kind) {
   if (s.loaded) return Promise.resolve(true);
   s.pending ||= s.load({ adId: s.id, isTesting: testing })
     .then(() => s.loaded = true)
-    .catch(() => { setTimeout(prepare, RETRY_MS, kind); return false; })
+    .catch(() => { clearTimeout(s.timer); s.timer = setTimeout(prepare, RETRY_MS, kind); return false; })
     .finally(() => { s.pending = null; });
   return s.pending;
 }
