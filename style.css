@@ -21,15 +21,17 @@ button:active:not(:disabled){transform:scale(.98)}
 
 #count{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
 #size{font-size:26px;font-weight:800;line-height:1.35}
-#last{font-size:16px;min-height:1.6em;color:#ffd99a}
-#hint{word-break:auto-phrase;text-wrap:balance;margin-top:auto;font-size:18px;font-weight:600;max-width:20em;min-height:3.2em;text-shadow:0 1px 6px #04061a}
+#last{white-space:pre-line;font-size:16px;min-height:1.6em;color:#ffd99a}
+#hint{white-space:pre-line;word-break:auto-phrase;text-wrap:balance;margin-top:auto;font-size:18px;font-weight:600;max-width:20em;min-height:3.2em;text-shadow:0 1px 6px #04061a}
+#tag{position:absolute;left:0;top:0;visibility:hidden;background:#e8452c;color:#fff;font-size:15px;line-height:1.3;padding:3px 9px;border-radius:7px;white-space:nowrap}
+#tag.white{background:#fff6e4;color:#1a1420}
 #burn{position:absolute;inset-inline-start:22px;bottom:16%;width:4px;height:44%;display:none}
 #burn i{position:absolute;inset:0;background:#e9d8b0;border-radius:2px;transform-origin:bottom}
 #burn::after{content:"";position:absolute;left:-5px;top:-7px;width:14px;height:14px;border-radius:50%;background:radial-gradient(#fff,#ff9a3c 45%,transparent 70%);transform:translateY(var(--y,0))}
 #verdict{position:absolute;inset-inline:16px;bottom:max(20%,110px);opacity:0;text-shadow:0 2px 10px #04061a}
 #verdict.show{opacity:1;transition:opacity .15s}
 #verdict b{display:block;font-size:clamp(34px,10vw,56px);line-height:1.2;font-variant-numeric:tabular-nums}
-#verdict span{font-size:19px;color:#ffe2ae}
+#verdict span{white-space:pre-line;font-size:19px;color:#ffe2ae}
 #verdict[data-g="0"] b{color:var(--gold)}
 
 #result{background:#060922;overflow-y:auto}
@@ -42,7 +44,7 @@ button:active:not(:disabled){transform:scale(.98)}
 #chart li{flex:1;position:relative}
 #chart li::before{content:"";position:absolute;left:50%;top:calc(50% + var(--e)*26px);width:12px;height:12px;margin:-6px;border-radius:50%;background:#9aa2d0}
 #chart li[data-g="0"]::before{background:var(--gold)}#chart li[data-g="1"]::before{background:#fff}
-#chart li[data-size=s3]::before{scale:.75}#chart li[data-size=s10]::before{scale:1.4}
+#chart li::before{scale:var(--s,1)}
 #chart li.trial{opacity:.45}#chart li.trial+li:not(.trial){margin-inline-start:14px}
 #best{color:#ffe2ae}
 #photo{flex:none;width:auto;height:clamp(260px,46vh,560px);margin-top:6px;border-radius:3px;box-shadow:0 6px 24px #000a;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}

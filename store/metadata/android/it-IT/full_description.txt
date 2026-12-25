@@ -6,9 +6,9 @@ Taglia la miccia, lancia e spera. In cima si apre un cerchio perfetto!
 
 • Se si apre nel punto più alto, forma un cerchio perfetto. Una miccia corta anticipa, una lunga ritarda.
 
-• I primi 3 lanci sono di prova, con una bomba media. Guarda lo scarto e correggi la miccia. La salita cambia a ogni partita, ma non durante i suoi 10 lanci.
+• I primi 3 lanci sono di prova, con una bomba n. 5. Guarda lo scarto e correggi la miccia. Il segno rosso è l’ultimo taglio. La salita cambia a ogni partita, ma non durante i suoi 10 lanci.
 
-• Poi ci sono 7 lanci veri. Le piccole arrivano prima in cima e le grandi dopo: fai una stima dalle prove. Il segno rosso è l’ultimo taglio per la stessa misura, quello bianco per la media.
+• Poi ci sono 7 lanci veri, ognuno di misura diversa. Più la bomba è grande, più tardi arriva in cima. Il segno bianco è la lunghezza giusta per la n. 5: usalo per fare la stima.
 
 • Il punteggio è lo scarto medio dei 7 lanci dello spettacolo.
 

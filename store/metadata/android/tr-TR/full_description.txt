@@ -6,9 +6,9 @@ Fitili kes, fırlat, bekle. Tam tepede patlat, kusursuz daireyi yakala!
 
 • En yüksek noktada patlarsa kusursuz bir daire olur. Kısa fitil erken, uzun fitil geç patlatır.
 
-• İlk 3 atış orta boy fişekle denemedir. Sapmaya bakıp fitili ayarla. Yükseliş her oyunda değişir ama 10 atış boyunca aynı kalır.
+• İlk 3 atış, 5 numara fişekle denemedir. Sapmaya bakıp fitili ayarla. Kırmızı işaret son kestiğin uzunluktur. Yükseliş her oyunda değişir ama 10 atış boyunca aynı kalır.
 
-• Ardından 7 gerçek atış gelir. Küçükler tepeye erken, büyükler geç ulaşır; denemelerinden tahmin et. Kırmızı işaret aynı boyda, beyaz işaret orta boyda son kestiğin uzunluktur.
+• Ardından her biri farklı boyda 7 gerçek atış gelir. Fişek büyüdükçe tepeye daha geç ulaşır. Beyaz işaret 5 numaranın uzunluğudur; tahminini ona göre yap.
 
 • Skorun, gösterideki 7 atışın ortalama sapmasıdır.
 

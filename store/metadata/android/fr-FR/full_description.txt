@@ -6,9 +6,9 @@ Coupez la mèche, lancez, espérez. Au sommet, le cercle est parfait !
 
 • Si elle éclate au point le plus haut, le cercle est parfait. Mèche courte : trop tôt. Mèche longue : trop tard.
 
-• Les 3 premiers tirs sont des essais avec une bombe moyenne. Lisez l’écart et corrigez la mèche. La montée change à chaque partie, mais pas pendant ses 10 tirs.
+• Les 3 premiers tirs sont des essais avec une bombe n° 5. Lisez l’écart et corrigez la mèche. Le repère rouge est votre dernière coupe. La montée change à chaque partie, mais pas pendant ses 10 tirs.
 
-• Viennent ensuite 7 tirs pour de vrai. Les petites culminent plus tôt, les grosses plus tard : estimez d’après vos essais. Le repère rouge est votre dernière coupe pour la même taille, le blanc celle de la moyenne.
+• Viennent ensuite 7 tirs pour de vrai, chacun d’une taille différente. Plus la bombe est grosse, plus elle culmine tard. Le repère blanc est la bonne longueur pour la n° 5 : servez-vous-en pour estimer.
 
 • Votre score est l’écart moyen des 7 tirs du spectacle.
 

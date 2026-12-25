@@ -6,9 +6,9 @@ Cut the fuse, launch, and hope. Burst at the very top for a perfect circle!
 
 • Burst at the very top for a perfect circle. A short fuse bursts early, a long one bursts late.
 
-• The first 3 shots are practice with a medium shell. Read the error and adjust the next fuse. The climb changes every game, but not within its 10 shots.
+• The first 3 shots are practice with a size 5 shell. Read the error and adjust the next fuse. The red mark is your last cut. The climb changes every game, but not within its 10 shots.
 
-• Then come 7 shots for real. Small shells peak sooner and large ones later, so estimate from your practice. The red mark is your last cut for the same size; the white mark is for the medium shell.
+• Then come 7 shots for real, each with a different size. The bigger the shell, the later it peaks. The white mark is the right length for size 5, so use it to estimate.
 
 • Your score is the average error over the 7 real shots.
 

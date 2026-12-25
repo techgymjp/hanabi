@@ -6,9 +6,9 @@ Potong sumbu, luncurkan, berharap. Mekar di puncak jadi lingkaran sempurna!
 
 • Jika mekar di titik tertinggi, bentuknya lingkaran sempurna. Sumbu pendek terlalu cepat, sumbu panjang terlambat.
 
-• 3 tembakan pertama adalah latihan dengan ukuran sedang. Lihat selisihnya dan perbaiki sumbunya. Cara naiknya berubah tiap permainan, tetapi tetap sama selama 10 tembakan.
+• 3 tembakan pertama adalah latihan dengan kembang api no. 5. Lihat selisihnya dan perbaiki sumbunya. Tanda merah adalah potongan terakhirmu. Cara naiknya berubah tiap permainan, tetapi tetap sama selama 10 tembakan.
 
-• Lalu ada 7 tembakan sungguhan. Yang kecil lebih cepat sampai puncak dan yang besar lebih lama, jadi perkirakan dari latihan. Tanda merah adalah potongan terakhir untuk ukuran yang sama, tanda putih untuk ukuran sedang.
+• Lalu ada 7 tembakan sungguhan, masing-masing dengan ukuran berbeda. Makin besar, makin lama sampai puncak. Tanda putih adalah panjang yang tepat untuk no. 5; pakailah untuk memperkirakan.
 
 • Skormu adalah selisih rata-rata dari 7 tembakan pertunjukan.
 

@@ -6,9 +6,9 @@ Zündschnur kappen, starten, hoffen. Ganz oben entsteht der perfekte Kreis!
 
 • Platzt sie am höchsten Punkt, entsteht ein perfekter Kreis. Eine kurze Schnur zündet zu früh, eine lange zu spät.
 
-• Die ersten 3 Schüsse sind Probe mit einer mittleren Bombe. Achte auf die Abweichung und passe die Schnur an. Der Aufstieg ändert sich mit jedem Spiel, aber nicht innerhalb der 10 Schüsse.
+• Die ersten 3 Schüsse sind Probe mit einer Bombe Größe 5. Achte auf die Abweichung und passe die Schnur an. Die rote Marke ist dein letzter Schnitt. Der Aufstieg ändert sich mit jedem Spiel, aber nicht innerhalb der 10 Schüsse.
 
-• Danach zählen 7 Schüsse. Kleine sind früher oben, große später: Schätze anhand der Probe. Die rote Marke zeigt deinen letzten Schnitt bei gleicher Größe, die weiße den bei der mittleren.
+• Danach zählen 7 Schüsse, jeder mit einer anderen Größe. Je größer die Bombe, desto später ist sie oben. Die weiße Marke zeigt die richtige Länge für Größe 5 – schätze danach.
 
 • Gewertet wird die mittlere Abweichung der 7 Schüsse der Vorstellung.
 

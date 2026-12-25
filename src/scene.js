@@ -283,13 +283,20 @@ export function createScene(canvas, startLevel = 0) {
       if (level < 1 || view.photo) { gl.uniform1f(u.mir, CONFIG.reflection); draw(G.burst, gl.POINTS, Q.stars * Math.ceil(Q.trail / 2)); }
     }
   }
+  // 物差しの印の右端が、画面のどこに見えるか（名札を添えるため）。手元を見ていないときはnull
+  function markAt(fuse) {
+    if (Math.abs(pitch - AIM_PITCH) > .2) return null;
+    const x = RULER.x + .215, y = RULER.top - fuse / CONFIG.rulerMax * RULER.len, z = RULER.z + .02;
+    const at = i => vp[i] * x + vp[i + 4] * y + vp[i + 8] * z + vp[i + 12], w = at(3);
+    return [(at(0) / w + 1) / 2 * canvas.clientWidth, (1 - at(1) / w) / 2 * canvas.clientHeight];
+  }
   // いちばんよかった1発を、同じ計算でもう一度描いて写真にする
-  function photo(shot, size, out, x, y) {
+  function photo(shot, out, x, y) {
     const { at, width, height, halfAngle } = CONFIG.photo, keep = pitch;
     canvas.width = W = width; canvas.height = H = height;
-    render({ mode: 'air', ...shot, t: shot.fuse + at, photo: halfAngle[size] }, 0);
+    render({ mode: 'air', ...shot, t: shot.fuse + at, photo: halfAngle * (shot.shell.n / 5) ** 0.21 }, 0);
     out.drawImage(canvas, x, y);
     pitch = keep; resize();
   }
-  return { photo, render, measure, mobile, get level() { return level; } };
+  return { photo, markAt, render, measure, mobile, get level() { return level; } };
 }

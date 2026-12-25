@@ -3,15 +3,11 @@
 export const PUBLIC_URL = 'https://techgymjp.github.io/hanabi/';
 
 export const CONFIG = {
-  // 玉の種類。time と height は、その回の5号玉を1としたときの倍率
-  shells: {
-    s3: { time: 0.75, height: 0.74, radius: 16, life: 1.9, tube: 0.74, pitch: 1.35, soundDelay: 0.4, next: 2.1, fuseMax: 4.5 },
-    s5: { time: 1, height: 1, radius: 24, life: 2.2, tube: 1, pitch: 1, soundDelay: 0.55, next: 2.3, fuseMax: 5.5 },
-    s10: { time: 1.35, height: 1.17, radius: 35, life: 2.7, tube: 1.28, pitch: 0.72, soundDelay: 0.95, next: 3, fuseMax: 6.5 },
-  },
-  // 1回の並び。試し打ちは記録に入らない。最後の1発は大玉
-  trial: ['s5', 's5', 's5'],
-  main: ['s3', 's5', 's10', 's3', 's10', 's5', 's10'],
+  // 1回の並び（号数）。試し打ちは記録に入らない。
+  // 本番は毎回ちがう大きさにして、前回の印に合わせるだけにならないようにする。並びは回ごとに変わり、最後は大玉
+  trial: [5, 5, 5],
+  main: [3, 4, 6, 7, 8, 9],
+  finale: 10,
 
   // 5号玉の上がり方。10発ごとにこの範囲から選び、10発の途中では変えない
   apexTime: [2.6, 3.5],        // 頂点に着くまでの時間
@@ -36,7 +32,7 @@ export const CONFIG = {
   desktop: { stars: 320, trail: 18, dpr: 2 },
   mobile: { stars: 200, trail: 11, dpr: 1.25 },
   reflection: 0.6,             // 川の映り込みの明るさ
-  photo: { at: 0.95, width: 1000, height: 1250, halfAngle: { s3: 24, s5: 29, s10: 33 } },
+  photo: { at: 0.95, width: 1000, height: 1250, halfAngle: 29 },
   minScale: 0.55,              // 重い端末で解像度を下げる下限
   flash: 0.22,                 // 開いた瞬間の明るさ（強くしすぎない）
 
@@ -45,9 +41,23 @@ export const CONFIG = {
   labelAfterSound: 0.08,       // 音が届いてからずれの表示まで
   echo: [[0.55, 0.4], [1.15, 0.2]], // 山びこ。[ドンからの遅れ, 大きさ]
   shake: 0.006,                // 音が届いたときの揺れ（大玉で最大）
-  vibrate: { s3: 0, s5: 25, s10: 70 }, // 対応する端末だけ。ミリ秒
+  vibrate: 9,                  // 対応する端末だけ。5号で25ミリ秒、1号大きいごとにこれだけ長く
   volume: 0.8,
 };
+
+// 号数から玉の性質を決める。5号玉を基準に、大きさの比の何乗かで変わる
+export function shellOf(n) {
+  const k = p => (n / 5) ** p;
+  return {
+    n, time: k(0.5), height: k(0.24), radius: 24 * k(0.55), life: 2.2 * k(0.3), tube: k(0.38), pitch: k(-0.5),
+    soundDelay: 0.55 * k(0.75), next: 2.3 * k(0.35), fuseMax: Math.min(CONFIG.rulerMax, CONFIG.apexTime[1] * k(0.5) + 1.6),
+  };
+}
+export function newOrder() {
+  const m = [...CONFIG.main];
+  for (let i = m.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [m[i], m[j]] = [m[j], m[i]]; }
+  return [...CONFIG.trial, ...m, CONFIG.finale];
+}
 
 export const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
@@ -68,15 +78,14 @@ export function newRound(prev) {
 }
 // その回の上がり方を、玉の大きさに当てはめる
 export function climb(round, shell) {
-  const s = CONFIG.shells[shell];
-  return { T: round.T * s.time, H: round.H * s.height };
+  return { T: round.T * shell.time, H: round.H * shell.height };
 }
 // 今日の一発：日付だけで決まるので、全員が同じ玉になる
 export function dailyShell(key) {
   let h = 2166136261;
   for (const c of 'hanabi' + key) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
   const rnd = () => { h = Math.imul(h ^ (h >>> 15), 2246822519); h = Math.imul(h ^ (h >>> 13), 3266489917); h ^= h >>> 16; return (h >>> 0) / 2 ** 32; };
-  const pick = ([a, b]) => a + rnd() * (b - a), sizes = Object.keys(CONFIG.shells);
+  const pick = ([a, b]) => a + rnd() * (b - a), sizes = [...CONFIG.main, 5, CONFIG.finale];
   return { size: sizes[Math.floor(rnd() * sizes.length)], round: { T: pick(CONFIG.apexTime), H: pick(CONFIG.apexHeight) }, color: Math.floor(rnd() * 5) };
 }
 // 表示と判定が食い違わないよう、0.01秒に丸めてから判定する
