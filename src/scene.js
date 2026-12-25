@@ -124,18 +124,20 @@ export function createScene(canvas) {
   }
   { // 手元：筒、導火線の台、物差し
     const s = builder(), T = TUBE, wood = [.5, .33, .2], dark = [.2, .15, .13], rope = [.72, .58, .38], R = RULER;
-    s.quad([T.x - .55, .021, T.z + .32], [T.x + .3, .021, T.z + .32], [T.x + .2, .021, T.z - .3], [T.x - .3, .021, T.z - .3], [.012, .012, .012]);
-    s.lathe([T.x, 0, T.z], [[0, T.r], [T.h, T.r], [T.h, T.r * .86], [T.h - .12, T.r * .8, [.03, .025, .03]]], [.34, .13, .1], 28);
-    for (const y of [.16, .2, .58, .62, .98, 1.02]) s.lathe([T.x, y, T.z], [[0, T.r], [.004, T.r + .014], [.03, T.r + .014], [.034, T.r]], rope, 28);
-    for (const x of [-.27, .27]) s.box([T.x + x, .3, T.z + .06], [.07, .6, .07], wood);
-    s.box([T.x, .36, T.z + .23], [.62, .08, .05], wood);
+    const u = builder();
+    u.quad([-.55, .021, .32], [.3, .021, .32], [.2, .021, -.3], [-.3, .021, -.3], [.012, .012, .012]);
+    u.lathe([0, 0, 0], [[0, T.r], [T.h, T.r], [T.h, T.r * .86], [T.h - .12, T.r * .8, [.03, .025, .03]]], [.34, .13, .1], 28);
+    for (const y of [.16, .2, .58, .62, .98, 1.02]) u.lathe([0, y, 0], [[0, T.r], [.004, T.r + .014], [.03, T.r + .014], [.034, T.r]], rope, 28);
+    for (const x of [-.27, .27]) u.box([x, .3, .06], [.07, .6, .07], wood);
+    u.box([0, .36, .23], [.62, .08, .05], wood);
+    G.tube = geo(u.a, [3, 3]);
     s.box([R.x - .16, .98, R.z - .06], [.06, 1.96, .06], wood);
     s.box([R.x + .02, 1.93, R.z - .06], [.46, .06, .06], wood);
     s.box([R.x - .16, .04, R.z - .02], [.3, .08, .34], wood);
     s.lathe([R.x - .07, 1.83, R.z - .02], [[0, .001], [0, .1], [.02, .1], [.02, .068, rope], [.05, .074, rope], [.09, .068, rope], [.12, .068, rope], [.12, .1], [.14, .1], [.14, .001]], dark, 20, 0);
     s.box([R.x + .115, R.top - R.len / 2, R.z - .03], [.13, R.len + .06, .02], [.86, .7, .46]);
     s.box([R.x - .02, R.top - R.len - .01, R.z - .05], [.3, .035, .03], wood);
-    for (let i = 0; i <= CONFIG.fuseMax * 10; i++) { const y = R.top - i / 10 / CONFIG.fuseMax * R.len, big = i % 10 === 0, w = big ? .085 : i % 5 === 0 ? .055 : .028; s.box([R.x + .052 + w / 2, y, R.z - .017], [w, big ? .009 : .005, .004], [.09, .05, .04]); }
+    for (let i = 0; i <= CONFIG.rulerMax * 4; i++) { const y = R.top - i / 4 / CONFIG.rulerMax * R.len, big = i % 4 === 0, w = big ? .085 : i % 2 === 0 ? .055 : .028; s.box([R.x + .052 + w / 2, y, R.z - .017], [w, big ? .009 : .005, .004], [.09, .05, .04]); }
     const lx = .78, lz = -4;  // 提灯
     s.box([lx, .85, lz - .1], [.05, 1.7, .05], dark); s.box([lx + .08, 1.68, lz], [.24, .035, .035], dark);
     const lp = [[-.27, .09]]; for (let i = 0; i <= 14; i++) { const a = i / 14 * 2 - 1; lp.push([a * .25, .09 + .115 * Math.sqrt(1 - a * a * .96) - (i % 2 ? .009 : 0), [1, .5 - .1 * Math.abs(a), .2]]); }
@@ -144,6 +146,7 @@ export function createScene(canvas) {
     G.near = geo(s.a, [3, 3]);
     const f = builder(); f.lathe([0, 0, 0], [[-1, 1], [0, 1]], [.93, .86, .72], 10); G.cord = geo(f.a, [3, 3]);
     const m = builder(); m.tri([0, 0, 0], [.09, .035, 0], [.09, -.035, 0], [.95, .2, .16]); G.mark = geo(m.a, [3, 3]);
+    const m2 = builder(); m2.tri([0, 0, 0], [.07, .027, 0], [.07, -.027, 0], [.85, .85, .8]); G.base = geo(m2.a, [3, 3]);
   }
   { // 星と対岸の提灯
     const p = [];
@@ -183,7 +186,7 @@ export function createScene(canvas) {
     px = H * .5 * f;
   }
 
-  // view: { mode:'aim'|'air', fuse, last, cut, t, round, err, grade, color }
+  // view: { mode:'aim'|'air', shell, fuse, last, base, t, round, err, grade, color }
   function render(view, dt) {
     if (lost.v || !W) return;
     const { t = 0, round } = view, air = view.mode === 'air', bt = air ? t - view.fuse : -1;
@@ -206,7 +209,9 @@ export function createScene(canvas) {
     if (pitch < .32 && !view.still) {
       gl.enable(gl.DEPTH_TEST);
       put(zero, one); draw(G.near, gl.TRIANGLES);
-      const L = v => v / CONFIG.fuseMax * RULER.len, top = RULER.top;
+      const L = v => v / CONFIG.rulerMax * RULER.len, top = RULER.top;
+      const k = view.shell.tube; put([TUBE.x, 0, TUBE.z], [k, .8 + .2 * k, k]); draw(G.tube, gl.TRIANGLES);
+      if (view.base) { put([RULER.x + .115, top - L(view.base), RULER.z + .015], one); draw(G.base, gl.TRIANGLES); }
       if (view.last) { put([RULER.x + .115, top - L(view.last), RULER.z + .02], one); draw(G.mark, gl.TRIANGLES); }
       if (!air) { put([RULER.x, top + .06, RULER.z], [.017, .06 + L(view.fuse), .017]); draw(G.cord, gl.TRIANGLES); }
       else if (t < .5) { put([RULER.x + t * .5, top - 3 * t * t, RULER.z + .05], [.017, L(view.fuse), .017]); draw(G.cord, gl.TRIANGLES); }
@@ -221,19 +226,19 @@ export function createScene(canvas) {
       for (let i = 0; i < TN; i++) {
         const u = Math.max(0, at - i * .016), k = 1 - i / TN, o = i * 8, dead = bt > 0 ? 1 - bt * 4 : 1;
         const wob = i * .012 * Math.sin(i * 7 + t * 40);
-        tailData.set([TUBE.x * Math.exp(-4 * u) + wob, heightAt(u, round) - i * .05, depthAt(u), 1, .78 - i * .012, .5 - i * .012, (i ? k * k * (.3 + .5 * v) : .9) * dead, i ? .8 : 1.7], o);
+        tailData.set([TUBE.x * Math.exp(-4 * u) + wob, heightAt(u, round) - i * .05, depthAt(u), 1, .78 - i * .012, .5 - i * .012, (i ? k * k * (.3 + .5 * v) : .9) * dead, (i ? .8 : 1.7) * (.6 + .4 * view.shell.tube)], o);
       }
       if (t < .25) tailData.set([TUBE.x, TUBE.h + .1, TUBE.z, 1, .6, .25, (1 - t * 4) * .7, .9], (TN - 1) * 8);
       gl.bindBuffer(gl.ARRAY_BUFFER, G.tail.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, tailData);
       draw(G.tail, gl.POINTS);
     }
-    if (bt >= 0 && bt < CONFIG.burstLife + .2) {
+    if (bt >= 0 && bt < view.shell.life + .2) {
       const a = Math.abs(view.err), d = clamp((a - CONFIG.perfect) / (CONFIG.fair - CONFIG.perfect), 0, 1.5);
-      const size = view.err < 0 ? 1 - .5 * clamp((a - CONFIG.good) / .8, 0, 1) : 1 - .3 * clamp((a - CONFIG.good) / 1, 0, 1), R = CONFIG.burstRadius * size;
+      const size = view.err < 0 ? 1 - .5 * clamp((a - CONFIG.good) / .8, 0, 1) : 1 - .3 * clamp((a - CONFIG.good) / 1, 0, 1), R = view.shell.radius * size;
       gl.useProgram(glowP.p); gl.uniformMatrix4fv(glowP.u.vp, false, vp);
       gl.uniform3fv(glowP.u.o, pos); gl.uniform1f(glowP.u.R, R * 1.3); gl.uniform3fv(glowP.u.c, pal[0].map(v => v * flash)); draw(G.quad, gl.TRIANGLE_STRIP);
       const u = burstP.u; gl.useProgram(burstP.p); gl.uniformMatrix4fv(u.vp, false, vp);
-      gl.uniform1f(u.px, px); gl.uniform1f(u.t, bt); gl.uniform1f(u.d, d); gl.uniform1f(u.e, Math.sign(view.err)); gl.uniform1f(u.R, R); gl.uniform1f(u.life, CONFIG.burstLife);
+      gl.uniform1f(u.px, px); gl.uniform1f(u.t, bt); gl.uniform1f(u.d, d); gl.uniform1f(u.e, Math.sign(view.err)); gl.uniform1f(u.R, R); gl.uniform1f(u.life, view.shell.life);
       gl.uniform3fv(u.o, pos); gl.uniform3fv(u.c1, pal[0]); gl.uniform3fv(u.c2, pal[1]);
       draw(G.burst, gl.POINTS);
     }

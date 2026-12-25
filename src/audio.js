@@ -95,25 +95,25 @@ export function stopAll() {
 }
 
 // 開く時刻は打ち上げた時点で決まるので、1発分の音をまとめて予約する
-export function flight(fuse, apex, grade) {
+export function flight(fuse, apex, grade, shell) {
   if (!ctx) return;
   const now = ctx.currentTime, quiet = Math.max(0.12, fuse - CONFIG.hush);
-  play('snip', 0, 0.7); play('launch', 0.02, 0.9);
-  const w = play('whistle', 0.1, 0);
+  play('snip', 0, 0.7); play('launch', 0.02, 0.9, shell.pitch);
+  const w = play('whistle', 0.1, 0), k = Math.sqrt(shell.pitch);
   w.s.loop = true;
   w.g.gain.setValueAtTime(0, now + 0.1);
   w.g.gain.linearRampToValueAtTime(0.13, now + Math.min(0.3, quiet));
   w.g.gain.linearRampToValueAtTime(0.03, now + quiet);
   w.g.gain.linearRampToValueAtTime(0, now + quiet + 0.05);
-  w.s.playbackRate.setValueAtTime(2, now + 0.1);
-  w.s.playbackRate.linearRampToValueAtTime(2 - 1.2 * Math.min(1, quiet / apex), now + quiet);
+  w.s.playbackRate.setValueAtTime(2 * k, now + 0.1);
+  w.s.playbackRate.linearRampToValueAtTime(k * (2 - 1.2 * Math.min(1, quiet / apex)), now + quiet);
   w.s.stop(now + quiet + 0.1);
   const a = ambient.gain;
   a.cancelScheduledValues(now); a.setValueAtTime(0.5, now);
   a.linearRampToValueAtTime(0.12, now + 0.2 * quiet); a.setValueAtTime(0.12, now + quiet); a.linearRampToValueAtTime(0, now + quiet + 0.06);
-  const b = fuse + CONFIG.soundDelay;
+  const b = fuse + shell.soundDelay;
   a.setValueAtTime(0, now + b + 0.6); a.linearRampToValueAtTime(0.5, now + b + 2);
-  play('burst', b, grade === 3 ? 0.6 : 1, grade === 3 ? 1.25 : 1);
+  play('burst', b, (grade === 3 ? 0.6 : 1) / Math.max(1, shell.pitch), shell.pitch * (grade === 3 ? 1.25 : 1));
   if (grade < 2) play('clap', b + 0.45, grade ? 0.4 : 0.75);
   else play('murmur', b + 0.4, 0.45);
 }
