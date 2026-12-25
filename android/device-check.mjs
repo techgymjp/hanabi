@@ -24,6 +24,7 @@ sh('am', 'broadcast', '-a', 'android.intent.action.CLOSE_SYSTEM_DIALOGS');
 const load = () => +sh('cat', '/proc/loadavg').split(' ')[0];
 await until(async () => load() < 3, 120000, 5000);
 console.log('--  仮想端末の負荷', load());
+sh('wm', 'size', '720x1600'); sh('wm', 'density', '280'); // 描画をすべてCPUで行うので、画面を小さめにして軽くする
 run('logcat', '-c');
 process.on('exit', () => {
   try {
@@ -56,7 +57,7 @@ const js = expression => new Promise((ok, ng) => {
 // カメラ穴のぶん表示が下がる端末があるので、空いている所を一度触り、画面側が受けた位置とのずれを測る
 async function measure() {
   await js("window.__y=null;addEventListener('pointerdown',e=>{__y=e.clientY*devicePixelRatio},{once:true,capture:true})");
-  sh('input', 'tap', '540', '500');
+  sh('input', 'tap', '360', '500');
   const y = await until(() => js('__y'), 5000, 200);
   if (y !== null) return Math.round(500 - y);
   console.log('--  触れない。前にある画面：', sh('dumpsys', 'window').split('\n').filter(l => /mCurrentFocus|mFocusedApp/.test(l)).join(' ').trim());
@@ -136,7 +137,7 @@ for (let i = 0; i < 8 && inAd(); i++) {
   try { sh('uiautomator', 'dump', '/sdcard/ad.xml'); xml = sh('cat', '/sdcard/ad.xml'); } catch { /* 動画の間は読めない */ }
   const node = xml.match(/<node[^>]*(?:text|content-desc|resource-id)="[^"]*(?:close|skip|dismiss)[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/i);
   if (node) sh('input', 'tap', String((+node[1] + +node[3]) >> 1), String((+node[2] + +node[4]) >> 1));
-  else { sh('input', 'keyevent', 'BACK'); await wait(800); if (inAd()) sh('input', 'tap', ...(i % 2 ? ['80', '200'] : ['1000', '200'])); }
+  else { sh('input', 'keyevent', 'BACK'); await wait(800); if (inAd()) sh('input', 'tap', ...(i % 2 ? ['50', '130'] : ['670', '130'])); }
   await wait(3000);
 }
 check('広告を閉じるとゲームが始まる', !inAd() && await until(async () => await screen() === 'play', 10000), front());
