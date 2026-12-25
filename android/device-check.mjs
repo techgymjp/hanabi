@@ -1,9 +1,10 @@
-// 仮想端末にアプリを入れ、起動・広告・1発・ポーズ・保存・共有・終了を確かめる（GitHub Actions用）
+// 仮想端末にアプリを入れ、前半は通信なしで起動・1発・ポーズ・保存・共有・終了を、後半は通信ありで広告を確かめる（GitHub Actions用）
+setTimeout(() => { console.log('NG  時間切れ'); process.exit(1); }, 9 * 60000);
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync, readdirSync } from 'node:fs';
 
 const P = 'jp.techgym.hanabi';
-const run = (...a) => execFileSync('adb', a, { maxBuffer: 1 << 28 });
+const run = (...a) => execFileSync('adb', a, { maxBuffer: 1 << 28, timeout: 40000 });
 const sh = (...a) => run('shell', ...a).toString().trim();
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const check = (name, ok, info = '') => { console.log(`${ok ? 'OK ' : 'NG '} ${name} ${info}`); if (!ok) process.exitCode = 1; };
@@ -16,6 +17,8 @@ const apk = readdirSync('out', { recursive: true }).find(f => f.endsWith('debug.
 run('install', '-r', `out/${apk}`);
 run('logcat', '-c');
 sh('settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed'); // 全画面の案内が操作をふさがないようにする
+const net = v => { sh('svc', 'wifi', v); sh('svc', 'data', v); };
+net('disable'); await wait(3000);
 sh('am', 'start', '-W', '-n', `${P}/.MainActivity`);
 
 let ws, id = 0;
@@ -51,16 +54,6 @@ const tap = async sel => sh('input', 'tap', ...await at(sel));
 const screen = () => js('document.body.dataset.screen');
 const front = () => sh('dumpsys', 'activity', 'activities').split('\n').filter(l => /ResumedActivity/.test(l)).join(' ');
 
-// 全画面のテスト広告が出たら閉じて、ゲームに戻るのを待つ
-const inAd = () => /AdActivity/.test(front());
-let adsSeen = 0;
-async function passAd(name) {
-  if (!await until(async () => inAd(), 6000, 300)) return console.log(`--  広告は出なかった（${name}）`);
-  adsSeen++; await wait(2500); shot(`ad-${adsSeen}`);
-  for (let i = 0; i < 15 && inAd(); i++) { sh('input', 'keyevent', 'BACK'); await wait(1500); }
-  check(`広告を閉じて戻る（${name}）`, !inAd());
-  await wait(500);
-}
 ws = await until(connect, 60000, 1000);
 check('アプリ内の表示につながる', !!ws);
 const ready = await until(() => js("!document.querySelector('#start').disabled"), 60000);
@@ -71,7 +64,7 @@ for (let i = 0; i < 4 && (offset = await measure()) === null; i++) { sh('input',
 check('画面に触れる', offset !== null, `ずれ${offset} 高さ${await js('innerHeight')}`);
 const raw = run('exec-out', 'screencap'), px = (raw.readUInt32LE(0) * 20 + 200) * 4 + 16;
 check('上の余白が夜空の色', raw[px] < 40 && raw[px + 1] < 40 && raw[px + 2] < 80, `${[...raw.subarray(px, px + 3)]}`);
-await tap('#start'); await passAd('はじめる');
+await tap('#start');
 check('ゲームが始まる', await until(async () => await screen() === 'play', 10000), await js("document.querySelector('#count').textContent"));
 shot('2-aim');
 const mid = await at('#view');
@@ -83,11 +76,11 @@ if (await screen() !== 'play') { console.log('--  ', await js('JSON.stringify([i
 check('花火が開き、ずれが出る', !!v, v);
 sh('input', 'keyevent', 'BACK'); await wait(1500);
 check('戻るでポーズ', await js("document.querySelector('#paused').open")); shot('5-pause');
-await tap('#resume'); await passAd('再開');
+await tap('#resume');
 check('再開できる', await until(async () => !await js("document.querySelector('#paused').open"), 10000));
 sh('input', 'keyevent', 'HOME'); await wait(2000);
 sh('am', 'start', '-n', `${P}/.MainActivity`); check('別のアプリから戻るとポーズ', await until(() => js("document.querySelector('#paused').open"), 40000, 1000)); await wait(1000);
-await tap('#quit'); await passAd('タイトルへ');
+await tap('#quit');
 check('タイトルへ戻る', await until(async () => await screen() === 'title', 10000));
 
 // 今日の一発の結果画面を出し、写真・保存・共有を試す
@@ -105,7 +98,30 @@ sh('input', 'keyevent', 'BACK'); await wait(2000);
 check('共有から戻れる', front().includes(P));
 sh('input', 'keyevent', 'BACK'); await wait(2500);
 check('結果画面で戻ると終わる', !front().includes(P));
-console.log(`--  全画面のテスト広告が出た回数 ${adsSeen}`);
+ws.close();
+
+// 通信を戻し、テスト広告が出て、閉じたらゲームに進むかを見る
+const inAd = () => /AdActivity/.test(front());
+net('enable'); await wait(8000);
+sh('am', 'force-stop', P);
+sh('am', 'start', '-W', '-n', `${P}/.MainActivity`);
+ws = await until(connect, 60000, 1000);
+await until(() => js("!document.querySelector('#start').disabled"), 60000);
+await wait(15000); shot('8-banner');
+await tap('#start');
+check('テスト広告が出る', await until(async () => inAd(), 10000, 300));
+await wait(6000); shot('9-ad');
+// 閉じるボタンの位置は広告によって違うので、名前で探し、なければ「戻る」と画面の角を試す
+for (let i = 0; i < 8 && inAd(); i++) {
+  let xml = '';
+  try { sh('uiautomator', 'dump', '/sdcard/ad.xml'); xml = sh('cat', '/sdcard/ad.xml'); } catch { /* 動画の間は読めない */ }
+  const node = xml.match(/<node[^>]*(?:text|content-desc|resource-id)="[^"]*(?:close|skip|dismiss)[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/i);
+  if (node) sh('input', 'tap', String((+node[1] + +node[3]) >> 1), String((+node[2] + +node[4]) >> 1));
+  else { sh('input', 'keyevent', 'BACK'); await wait(800); if (inAd()) sh('input', 'tap', ...(i % 2 ? ['80', '200'] : ['1000', '200'])); }
+  await wait(3000);
+}
+check('広告を閉じるとゲームが始まる', !inAd() && await until(async () => await screen() === 'play', 10000), front());
+shot('10-after-ad');
 
 const log = run('logcat', '-d').toString().split('\n').filter(l => /chromium|AndroidRuntime|jp\.techgym/.test(l));
 writeFileSync('shots/log.txt', log.join('\n'));
