@@ -127,8 +127,11 @@ sh('am', 'force-stop', P);
 sh('am', 'start', '-W', '-n', `${P}/.MainActivity`);
 ws = await until(connect, 60000, 1000);
 await until(() => js("!document.querySelector('#start').disabled"), 60000);
-await wait(15000); shot('8-banner');
-await tap('#start');
+await wait(15000);
+await tap('#start'); await wait(4000);
+check('はじめるでは広告が出ず、すぐ遊べる', !inAd() && await screen() === 'play', front()); shot('8-start');
+// 本来は1回分を遊び終えたあとに出る。ここでは同じ広告を直接呼んで、端末で表示できるかだけを見る
+await js("import('./src/ads.js').then(m=>{m.showInterstitial()}),0");
 check('テスト広告が出る', await until(async () => inAd(), 10000, 300));
 await wait(6000); shot('9-ad');
 // 閉じるボタンの位置は広告によって違うので、名前で探し、なければ「戻る」と画面の角を試す
@@ -140,8 +143,10 @@ for (let i = 0; i < 8 && inAd(); i++) {
   else { sh('input', 'keyevent', 'BACK'); await wait(800); if (inAd()) sh('input', 'tap', ...(i % 2 ? ['50', '130'] : ['670', '130'])); }
   await wait(3000);
 }
-check('広告を閉じるとゲームが始まる', !inAd() && await until(async () => await screen() === 'play', 10000), front());
+check('広告を閉じるとゲームに戻る', !inAd() && await until(async () => await screen() === 'play', 10000), front());
 shot('10-after-ad');
+await js("document.querySelector('#paused').open||document.querySelector('#stop').click()"); await tap('#quit'); await tap('#daily');
+await until(async () => await screen() === 'result', 10000); await wait(8000); shot('11-banner');
 
 const log = run('logcat', '-d').toString().split('\n').filter(l => /chromium|AndroidRuntime|jp\.techgym/.test(l));
 writeFileSync('shots/log.txt', log.join('\n'));

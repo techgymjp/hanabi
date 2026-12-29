@@ -74,8 +74,7 @@ dialog button{width:100%;margin-top:18px;color:#fff}
 #stop{display:none;inset-inline:10px auto}
 [data-screen=play] #stop{display:block}
 .app{--ad:58px} /* 下に出るバナーと重ならないよう空けておく */
-.app #title,.app #result{padding-bottom:calc(max(14px,env(safe-area-inset-bottom)) + var(--ad))}
-.app dialog{max-height:calc(100% - 24px - var(--ad));margin-bottom:calc(var(--ad) + 12px)}
+.app #result{bottom:calc(env(safe-area-inset-bottom) + var(--ad));height:auto}
 #paused{text-align:center;width:min(100% - 48px,340px);margin-block:auto}
 #quit{background:#4a3b30;border-color:#4a3b30;margin-top:12px}
 #about{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:0 14px;margin-top:10px;font-size:13px;color:#c3c8e6}

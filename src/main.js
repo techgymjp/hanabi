@@ -86,7 +86,7 @@ applyLang(detect(store.get('lang')));
 select.onchange = () => { store.set('lang', select.value); applyLang(select.value); };
 
 /* ---- 進行 ---- */
-function show(s) { screen = document.body.dataset.screen = s; Ads.setBanner(s !== 'play'); }
+function show(s) { screen = document.body.dataset.screen = s; Ads.setBanner(s === 'result'); }
 function startRound() {
   daily = null; round = newRound(round); order = newOrder(); results = []; redo = null; redos = 0;
   show('play'); toAim();
@@ -192,11 +192,13 @@ function showResult() {
 }
 
 /* ---- ポーズと、アプリ版の広告、打ち直し（広告と打ち直しはウェブ版では働かない） ---- */
+// 全画面広告は、1回分を遊び終えて結果を見たあとだけ。広告が中身より多くならないよう、間隔を空け、打ち直しの広告を見た回は出さない
+let adAt = 0;
 async function withAd(next) {
-  if (!Ads.available) return next();
   if (busy) return;
+  if (!Ads.available || daily || redos || performance.now() - adAt < CONFIG.adGap * 1000) return next();
   busy = true;
-  try { await Ads.showInterstitial(); } finally { busy = false; }
+  try { if (await Ads.showInterstitial()) adAt = performance.now(); } finally { busy = false; }
   next();
 }
 // 打ち直せるのは、本番で大きく外した1発だけ。同じ玉、同じ上がり方なので、直せば必ず当たる
@@ -211,6 +213,7 @@ $('redo').onclick = async () => {
   if (phase !== 'offer' || busy) return;
   busy = $('redo').disabled = $('skip').disabled = true;
   const got = await Ads.showRewarded();
+  if (got !== 'unavailable') adAt = performance.now();
   busy = false;
   if (got === 'unavailable') toast(t('noad'));
   if (phase !== 'offer') return;
@@ -227,15 +230,15 @@ function hold() {
 Ads.onShowing(hold);
 function pauseGame() {
   if (screen !== 'play' || paused || busy) return;
-  cancel(); paused = true; $('paused').showModal(); Ads.setBanner(true); hold();
+  cancel(); paused = true; $('paused').showModal(); hold();
 }
-function unpause() { paused = false; $('paused').close(); Ads.setBanner(screen !== 'play'); hold(); }
+function unpause() { paused = false; $('paused').close(); hold(); }
 $('stop').onclick = () => { $('stop').blur(); pauseGame(); };
-$('resume').onclick = () => withAd(unpause);
-$('quit').onclick = () => withAd(() => { audio.stopAll(); phase = 'aim'; shot = null; closeOffer(); goTitle(); unpause(); });
+$('resume').onclick = unpause;
+$('quit').onclick = () => { audio.stopAll(); phase = 'aim'; shot = null; closeOffer(); goTitle(); unpause(); };
 $('paused').addEventListener('cancel', e => { e.preventDefault(); if (!Ads.native) $('resume').click(); });
 if (Ads.native) {
-  document.body.classList.add('app'); Ads.setBanner(true);
+  document.body.classList.add('app');
   $('about').hidden = false; $('version').textContent = APP_VERSION;
   $('adset').onclick = Ads.showPrivacyOptions;
   Ads.initDone.then(() => { $('adset').hidden = !Ads.privacyRequired; });
@@ -309,13 +312,13 @@ document.addEventListener('visibilitychange', () => {
   hold();
 });
 
-$('start').onclick = () => { audio.unlock(); $('start').blur(); withAd(startRound); };
+$('start').onclick = () => { audio.unlock(); $('start').blur(); startRound(); };
 $('again').onclick = () => { audio.unlock(); $('again').blur(); withAd(startRound); };
-$('daily').onclick = () => { audio.unlock(); $('daily').blur(); if (dailyRecord()?.day === dayKey()) startDaily(); else withAd(startDaily); };
+$('daily').onclick = () => { audio.unlock(); $('daily').blur(); startDaily(); };
 function goTitle() { titleAt = performance.now(); daily = redo = null; dailyButton(); show('title'); }
 $('home').onclick = () => withAd(goTitle);
 $('howto').onclick = () => { $('help').showModal(); $('help').scrollTop = 0; };
-$('close').onclick = () => withAd(() => $('help').close());
+$('close').onclick = () => $('help').close();
 $('mute').onclick = () => { setMute(!audio.muted); store.set('muted', audio.muted ? 1 : ''); $('mute').blur(); };
 function setMute(m) { audio.setMuted(m); $('mute').setAttribute('aria-pressed', !m); }
 setMute(!!store.get('muted'));

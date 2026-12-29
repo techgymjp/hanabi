@@ -1,5 +1,5 @@
 // Google AdMob の広告（アプリのときだけ動く。ウェブ版では何もしない）
-// 出す場面と作りは techgymjp/jet-fighter の docs/ANDROID_PORTING.md と techgymjp/corner-kick に合わせている
+// 作りは techgymjp/jet-fighter の docs/ANDROID_PORTING.md に合わせ、出す場面は AdMob の方針に合わせて減らしている（README）
 import { AD_MODE } from './ads-config.js';
 
 const UNITS = {

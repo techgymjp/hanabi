@@ -1,6 +1,6 @@
 {
   "name": "hanabi",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "花火師 / Fireworks Master 導火線の長さを決めて咲かせる 3D 花火ゲーム（Web / Android）",
   "scripts": {
